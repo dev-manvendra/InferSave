@@ -66,7 +66,8 @@ export function Navbar() {
         <div className="flex items-center gap-3">
           <Link href="/analyze">
             <Button size="sm">
-              Analyze your LLM costs
+              <span className="sm:hidden">Analyze costs</span>
+              <span className="hidden sm:inline">Analyze your LLM costs</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </Link>

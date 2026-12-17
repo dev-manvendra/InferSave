@@ -53,7 +53,7 @@ export function WorkloadLine({
   const inferredCount = line.inferredFields?.length ?? 0;
 
   return (
-    <div className="rounded-lg border border-neutral-200 bg-neutral-50/50 p-4 sm:p-5">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50/50 p-4 transition-colors duration-150 hover:border-neutral-300 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200/80 pb-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs font-semibold text-white">

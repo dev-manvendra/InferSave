@@ -59,7 +59,11 @@ export function HowItWorks() {
         {STEPS.map((item) => {
           const Icon = item.icon;
           return (
-            <Card key={item.step} padding="lg" className="flex flex-col">
+            <Card
+              key={item.step}
+              padding="lg"
+              className="flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-sm"
+            >
               <div className="flex items-center justify-between">
                 <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                   <Icon className="h-5 w-5" />

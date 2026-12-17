@@ -35,10 +35,10 @@ export function Input({
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={hasMessage ? messageId : undefined}
         className={cn(
-          "h-9 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-60",
+          "h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 transition-colors duration-150 placeholder:text-neutral-400 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-60 sm:h-9",
           error
-            ? "border-red-500 focus:border-red-600"
-            : "border-neutral-300 focus:border-neutral-900",
+            ? "border-red-500 focus:border-red-600 focus:ring-red-500/15"
+            : "border-neutral-300 hover:border-neutral-400 focus:border-neutral-900 focus:ring-neutral-900/10",
           className
         )}
         {...props}

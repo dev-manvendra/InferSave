@@ -71,8 +71,12 @@ export function Features() {
           {FEATURES.map((feature) => {
             const Icon = feature.icon;
             return (
-              <Card key={feature.title} padding="lg">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-neutral-100 text-neutral-900">
+              <Card
+                key={feature.title}
+                padding="lg"
+                className="transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-sm"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                   <Icon className="h-5 w-5" />
                 </span>
                 <h3 className="mt-4 text-base font-semibold text-neutral-900">

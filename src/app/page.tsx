@@ -25,10 +25,10 @@ export default function Home() {
               API keys required.
             </p>
           </div>
-          <Link href="/analyze">
+          <Link href="/analyze" className="w-full sm:w-auto">
             <Button
               size="lg"
-              className="bg-emerald-500 text-neutral-950 hover:bg-emerald-400"
+              className="w-full bg-emerald-600 text-white hover:bg-emerald-500 sm:w-auto"
             >
               Analyze your LLM costs
               <ArrowRight className="h-4 w-4" />

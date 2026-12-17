@@ -48,10 +48,10 @@ export function Select({
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={hasMessage ? messageId : undefined}
           className={cn(
-            "h-9 w-full appearance-none rounded-md border bg-white pr-9 pl-3 text-sm text-neutral-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-60",
+            "h-10 w-full cursor-pointer appearance-none rounded-md border bg-white pr-9 pl-3 text-sm text-neutral-900 transition-colors duration-150 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-60 sm:h-9",
             error
-              ? "border-red-500 focus:border-red-600"
-              : "border-neutral-300 focus:border-neutral-900",
+              ? "border-red-500 focus:border-red-600 focus:ring-red-500/15"
+              : "border-neutral-300 hover:border-neutral-400 focus:border-neutral-900 focus:ring-neutral-900/10",
             className
           )}
           {...props}

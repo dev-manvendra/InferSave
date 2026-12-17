@@ -46,7 +46,11 @@ export function SupportedProviders() {
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {PROVIDERS.map((provider) => (
-          <Card key={provider.name} padding="md" className="flex flex-col">
+          <Card
+            key={provider.name}
+            padding="md"
+            className="flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-sm"
+          >
             <h3 className="text-base font-semibold text-neutral-900">
               {provider.name}
             </h3>
