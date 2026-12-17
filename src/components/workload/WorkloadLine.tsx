@@ -1,6 +1,7 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { AlertTriangle, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -34,22 +35,43 @@ export function WorkloadLine({
 }: WorkloadLineProps) {
   const modelOptions = MODELS_BY_PROVIDER[line.provider];
 
-  const clampPercentage = (raw: string) => {
+  const clampPercentage = (raw: string): number | null => {
+    if (raw.trim() === "") return null;
     const num = Number(raw);
-    if (Number.isNaN(num)) return 0;
+    if (Number.isNaN(num)) return null;
     return Math.max(0, Math.min(100, num));
   };
+
+  const parseWholeNumber = (raw: string): number | null => {
+    if (raw.trim() === "") return null;
+    const num = Number(raw);
+    if (Number.isNaN(num)) return null;
+    return Math.max(0, Math.trunc(num));
+  };
+
+  const missingCount = line.missingFields?.length ?? 0;
+  const inferredCount = line.inferredFields?.length ?? 0;
 
   return (
     <div className="rounded-lg border border-neutral-200 bg-neutral-50/50 p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200/80 pb-3">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs font-semibold text-white">
             {index + 1}
           </span>
           <span className="truncate text-sm font-semibold text-neutral-900">
             {line.name.trim() || `Workload Line ${index + 1}`}
           </span>
+          {missingCount > 0 && (
+            <Badge variant="warning" size="sm">
+              {missingCount} missing
+            </Badge>
+          )}
+          {inferredCount > 0 && (
+            <Badge variant="secondary" size="sm">
+              {inferredCount} inferred
+            </Badge>
+          )}
         </div>
 
         {canRemove && (
@@ -94,11 +116,11 @@ export function WorkloadLine({
           type="number"
           min={1}
           placeholder="e.g. 100000"
-          value={line.monthlyRequests || ""}
+          value={line.monthlyRequests ?? ""}
           error={errors?.monthlyRequests}
           onChange={(e) =>
             onUpdate(line.id, {
-              monthlyRequests: Math.max(0, Number(e.target.value) || 0),
+              monthlyRequests: parseWholeNumber(e.target.value),
             })
           }
         />
@@ -108,11 +130,11 @@ export function WorkloadLine({
           type="number"
           min={1}
           placeholder="e.g. 1200"
-          value={line.avgInputTokens || ""}
+          value={line.avgInputTokens ?? ""}
           error={errors?.avgInputTokens}
           onChange={(e) =>
             onUpdate(line.id, {
-              avgInputTokens: Math.max(0, Number(e.target.value) || 0),
+              avgInputTokens: parseWholeNumber(e.target.value),
             })
           }
         />
@@ -122,11 +144,11 @@ export function WorkloadLine({
           type="number"
           min={0}
           placeholder="e.g. 350"
-          value={line.avgOutputTokens || ""}
+          value={line.avgOutputTokens ?? ""}
           error={errors?.avgOutputTokens}
           onChange={(e) =>
             onUpdate(line.id, {
-              avgOutputTokens: Math.max(0, Number(e.target.value) || 0),
+              avgOutputTokens: parseWholeNumber(e.target.value),
             })
           }
         />
@@ -157,7 +179,7 @@ export function WorkloadLine({
           min={0}
           max={100}
           hint="Eligible for prompt caching"
-          value={line.repeatedPrefixPct}
+          value={line.repeatedPrefixPct ?? ""}
           error={errors?.repeatedPrefixPct}
           onChange={(e) =>
             onUpdate(line.id, {
@@ -172,7 +194,7 @@ export function WorkloadLine({
           min={0}
           max={100}
           hint="Async jobs eligible for batch API"
-          value={line.batchEligiblePct}
+          value={line.batchEligiblePct ?? ""}
           error={errors?.batchEligiblePct}
           onChange={(e) =>
             onUpdate(line.id, {
@@ -181,6 +203,17 @@ export function WorkloadLine({
           }
         />
       </div>
+
+      {line.clarifications && line.clarifications.length > 0 && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs text-amber-900">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+          <ul className="list-disc space-y-0.5 pl-4">
+            {line.clarifications.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

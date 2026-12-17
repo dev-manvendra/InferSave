@@ -11,18 +11,35 @@ export type TaskType =
 
 export type QualityRequirement = "frontier" | "balanced" | "fast_economical";
 
+export type WorkloadLineField =
+  | "provider"
+  | "model"
+  | "monthlyRequests"
+  | "avgInputTokens"
+  | "avgOutputTokens"
+  | "taskType"
+  | "qualityRequirement"
+  | "repeatedPrefixPct"
+  | "batchEligiblePct";
+
+export type ExtractionConfidence = "high" | "medium" | "low";
+
 export interface WorkloadLineItem {
   id: string;
   name: string;
   provider: ProviderId;
   model: string;
-  monthlyRequests: number;
-  avgInputTokens: number;
-  avgOutputTokens: number;
+  monthlyRequests: number | null;
+  avgInputTokens: number | null;
+  avgOutputTokens: number | null;
   taskType: TaskType;
   qualityRequirement: QualityRequirement;
-  repeatedPrefixPct: number;
-  batchEligiblePct: number;
+  repeatedPrefixPct: number | null;
+  batchEligiblePct: number | null;
+  inferredFields: WorkloadLineField[];
+  missingFields: WorkloadLineField[];
+  confidence: ExtractionConfidence;
+  clarifications: string[];
 }
 
 export interface WorkloadDraft {

@@ -26,6 +26,10 @@ const DEFAULT_DRAFT: WorkloadDraft = {
       qualityRequirement: "balanced",
       repeatedPrefixPct: 40,
       batchEligiblePct: 0,
+      inferredFields: [],
+      missingFields: [],
+      confidence: "high",
+      clarifications: [],
     },
   ],
 };
@@ -51,6 +55,10 @@ export const createEmptyLine = (index = 1): WorkloadLineItem => {
     qualityRequirement: "balanced",
     repeatedPrefixPct: 40,
     batchEligiblePct: 0,
+    inferredFields: [],
+    missingFields: [],
+    confidence: "high",
+    clarifications: [],
   };
 };
 
@@ -135,6 +143,10 @@ export function useWorkloadDraft() {
     []
   );
 
+  const setLines = useCallback((lines: WorkloadLineItem[]) => {
+    writeDraft({ ...getClientSnapshot(), lines });
+  }, []);
+
   const addLine = useCallback(() => {
     const current = getClientSnapshot();
     writeDraft({
@@ -164,10 +176,21 @@ export function useWorkloadDraft() {
           const nextModel = providerChanged
             ? MODELS_BY_PROVIDER[nextProvider][0].value
             : (patch.model ?? line.model);
+          const updatedKeys = Object.keys(patch);
+          const nextMissing = (line.missingFields ?? []).filter(
+            (field) =>
+              !updatedKeys.includes(field) ||
+              patch[field as keyof WorkloadLineItem] === null
+          );
+          const nextInferred = (line.inferredFields ?? []).filter(
+            (field) => !updatedKeys.includes(field)
+          );
           return {
             ...line,
             ...patch,
             model: nextModel,
+            missingFields: nextMissing,
+            inferredFields: nextInferred,
           };
         }),
       });
@@ -190,6 +213,7 @@ export function useWorkloadDraft() {
     draft,
     isHydrated,
     setDescription,
+    setLines,
     addLine,
     removeLine,
     updateLine,
