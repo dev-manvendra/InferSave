@@ -14,7 +14,7 @@ export interface WorkloadDescriptionProps {
   onAnalyze: () => void;
   status: ExtractionStatus;
   errorMessage?: string | null;
-  onSimulateError?: () => void;
+  onSwitchToManual?: () => void;
 }
 
 export function WorkloadDescription({
@@ -23,7 +23,7 @@ export function WorkloadDescription({
   onAnalyze,
   status,
   errorMessage,
-  onSimulateError,
+  onSwitchToManual,
 }: WorkloadDescriptionProps) {
   const isLoading = status === "loading";
 
@@ -54,15 +54,21 @@ export function WorkloadDescription({
         </Button>
       </div>
 
-      <textarea
-        id="workload-description"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={isLoading}
-        rows={6}
-        placeholder="e.g. We process 300k support chats/month on GPT-4o with 1,500 input tokens (60% repeated system prompt) and 350 output tokens..."
-        className="w-full rounded-lg border border-neutral-300 bg-white p-3.5 text-sm leading-relaxed text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-70"
-      />
+      <div className="space-y-1.5">
+        <textarea
+          id="workload-description"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={isLoading}
+          maxLength={8000}
+          rows={6}
+          placeholder="e.g. We process 300k support chats/month on GPT-4o with 1,500 input tokens (60% repeated system prompt) and 350 output tokens..."
+          className="w-full rounded-lg border border-neutral-300 bg-white p-3.5 text-sm leading-relaxed text-neutral-900 transition-colors duration-150 placeholder:text-neutral-400 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-70"
+        />
+        <div className="flex justify-end text-xs text-neutral-400">
+          {value.length.toLocaleString()} / 8,000 characters
+        </div>
+      </div>
 
       <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-600">
         <span className="font-semibold text-neutral-800">Example: </span>
@@ -88,44 +94,43 @@ export function WorkloadDescription({
       {status === "error" && errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="flex flex-col justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 sm:flex-row sm:items-center"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-          <div>
-            <p className="font-medium">Could not extract workload</p>
-            <p className="mt-0.5 text-xs text-red-700">{errorMessage}</p>
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <div>
+              <p className="font-medium">Could not extract workload</p>
+              <p className="mt-0.5 text-xs text-red-700">{errorMessage}</p>
+            </div>
           </div>
+          {onSwitchToManual && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onSwitchToManual}
+              className="w-full shrink-0 border-red-300 bg-white text-red-800 hover:bg-red-100/60 sm:w-auto"
+            >
+              Enter manually
+            </Button>
+          )}
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            size="lg"
-            isLoading={isLoading}
-            onClick={onAnalyze}
-          >
-            <Sparkles className="h-4 w-4" />
-            {isLoading ? "Analyzing workload…" : "Analyze workload"}
-          </Button>
-
-          {onSimulateError && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isLoading}
-              onClick={onSimulateError}
-              className="text-neutral-500"
-            >
-              Preview error state
-            </Button>
-          )}
-        </div>
+        <Button
+          type="button"
+          size="lg"
+          isLoading={isLoading}
+          onClick={onAnalyze}
+          className="w-full sm:w-auto"
+        >
+          <Sparkles className="h-4 w-4" />
+          {isLoading ? "Analyzing workload…" : "Analyze workload"}
+        </Button>
 
         <span className="text-xs text-neutral-500">
-          AI extraction runs in UI preview mode on Day 1
+          Powered by Gemini Flash-Lite &middot; Manual entry always available
         </span>
       </div>
     </div>

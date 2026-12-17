@@ -33,6 +33,7 @@ export function WorkloadForm() {
     draft,
     isHydrated,
     setDescription,
+    setLines,
     addLine,
     removeLine,
     updateLine,
@@ -51,7 +52,7 @@ export function WorkloadForm() {
   const [isCalculating, setIsCalculating] = useState(false);
   const [submittedNotice, setSubmittedNotice] = useState(false);
 
-  const handleAnalyzeDescription = () => {
+  const handleAnalyzeDescription = async () => {
     const trimmed = draft.description.trim();
     if (!trimmed) {
       setExtractionStatus("error");
@@ -60,10 +61,10 @@ export function WorkloadForm() {
       );
       return;
     }
-    if (trimmed.length < 20) {
+    if (trimmed.length < 10) {
       setExtractionStatus("error");
       setExtractionError(
-        "Please add a bit more detail (e.g. model, monthly requests, or token sizes) so InferSafe can extract accurate workload lines."
+        "Please provide at least 10 characters describing your LLM workload."
       );
       return;
     }
@@ -71,17 +72,37 @@ export function WorkloadForm() {
     setExtractionError(null);
     setExtractionStatus("loading");
 
-    // Day 1 UI preview: simulate AI extraction loading state
-    setTimeout(() => {
-      setExtractionStatus("success");
-    }, 900);
-  };
+    try {
+      const response = await fetch("/api/intake", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: trimmed }),
+      });
 
-  const handleSimulateError = () => {
-    setExtractionStatus("error");
-    setExtractionError(
-      "AI extraction could not reach the inference endpoint. Please try again or switch to Option B to enter your workload manually."
-    );
+      const payload = (await response.json().catch(() => null)) as {
+        lines?: WorkloadLineItem[];
+        error?: string;
+      } | null;
+
+      if (!response.ok || !payload?.lines) {
+        setExtractionStatus("error");
+        setExtractionError(
+          payload?.error ??
+            "AI extraction failed. You can switch to Option B to enter your workload manually."
+        );
+        return;
+      }
+
+      setLines(payload.lines);
+      setValidationErrors([]);
+      setLineErrors({});
+      setExtractionStatus("success");
+    } catch {
+      setExtractionStatus("error");
+      setExtractionError(
+        "Network error while contacting AI extraction. You can switch to Option B to enter your workload manually."
+      );
+    }
   };
 
   const handleUpdateLine = (id: string, patch: Partial<WorkloadLineItem>) => {
@@ -154,10 +175,10 @@ export function WorkloadForm() {
           type="button"
           onClick={() => setMode("describe")}
           className={cn(
-            "flex items-start gap-3 rounded-lg border p-4 text-left transition-colors",
+            "flex cursor-pointer items-start gap-3 rounded-lg border p-4 text-left transition-all duration-150 active:scale-[0.99]",
             mode === "describe"
-              ? "border-neutral-900 bg-neutral-900 text-white"
-              : "border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50"
+              ? "border-neutral-900 bg-neutral-900 text-white shadow-sm"
+              : "border-neutral-200 bg-white text-neutral-900 hover:border-neutral-300 hover:bg-neutral-50"
           )}
         >
           <Sparkles
@@ -172,8 +193,13 @@ export function WorkloadForm() {
                 Option A &ndash; Describe your workload
               </span>
               <Badge
-                variant={mode === "describe" ? "success" : "secondary"}
+                variant={mode === "describe" ? "outline" : "secondary"}
                 size="sm"
+                className={
+                  mode === "describe"
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : undefined
+                }
               >
                 AI Intake
               </Badge>
@@ -194,10 +220,10 @@ export function WorkloadForm() {
           type="button"
           onClick={() => setMode("manual")}
           className={cn(
-            "flex items-start gap-3 rounded-lg border p-4 text-left transition-colors",
+            "flex cursor-pointer items-start gap-3 rounded-lg border p-4 text-left transition-all duration-150 active:scale-[0.99]",
             mode === "manual"
-              ? "border-neutral-900 bg-neutral-900 text-white"
-              : "border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50"
+              ? "border-neutral-900 bg-neutral-900 text-white shadow-sm"
+              : "border-neutral-200 bg-white text-neutral-900 hover:border-neutral-300 hover:bg-neutral-50"
           )}
         >
           <SlidersHorizontal
@@ -212,8 +238,13 @@ export function WorkloadForm() {
                 Option B &ndash; Enter manually
               </span>
               <Badge
-                variant={mode === "manual" ? "secondary" : "outline"}
+                variant="outline"
                 size="sm"
+                className={
+                  mode === "manual"
+                    ? "border-white/20 bg-white/10 text-neutral-100"
+                    : undefined
+                }
               >
                 {draft.lines.length}{" "}
                 {draft.lines.length === 1 ? "line" : "lines"}
@@ -246,7 +277,7 @@ export function WorkloadForm() {
             onAnalyze={handleAnalyzeDescription}
             status={extractionStatus}
             errorMessage={extractionError}
-            onSimulateError={handleSimulateError}
+            onSwitchToManual={() => setMode("manual")}
           />
 
           {extractionStatus === "success" && (
@@ -255,11 +286,12 @@ export function WorkloadForm() {
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                 <div>
                   <p className="font-medium">
-                    Workload ready for review (Day 1 UI preview)
+                    Extracted {draft.lines.length}{" "}
+                    {draft.lines.length === 1 ? "workload line" : "workload lines"}
                   </p>
                   <p className="text-xs text-emerald-800">
-                    Next step: review and fine-tune the structured workload
-                    lines in Option B.
+                    Review inferred values and supply any missing token counts in
+                    Option B before calculating costs.
                   </p>
                 </div>
               </div>
