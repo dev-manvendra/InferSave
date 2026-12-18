@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
   type LineFieldErrors,
 } from "@/features/workload/schemas/workloadSchema";
 import type { WorkloadLineItem } from "@/features/workload/types";
+import { saveSubmittedWorkload } from "@/features/workload/utils/submittedWorkloadStorage";
 import { cn } from "@/lib/utils";
 import {
   WorkloadDescription,
@@ -29,6 +31,7 @@ import { WorkloadLine } from "./WorkloadLine";
 type InputMode = "describe" | "manual";
 
 export function WorkloadForm() {
+  const router = useRouter();
   const {
     draft,
     isHydrated,
@@ -144,12 +147,15 @@ export function WorkloadForm() {
     setValidationErrors(result.errors);
     setLineErrors(result.lineErrors);
 
-    setTimeout(() => {
+    if (!result.valid) {
       setIsCalculating(false);
-      if (result.valid) {
-        setIsConfirmed(true);
-      }
-    }, 350);
+      return;
+    }
+
+    saveSubmittedWorkload(draft.lines);
+    setIsConfirmed(true);
+    setIsCalculating(false);
+    router.push("/results");
   };
 
   const handleReset = () => {

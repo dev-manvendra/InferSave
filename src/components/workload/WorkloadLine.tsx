@@ -34,7 +34,10 @@ export function WorkloadLine({
   onRemove,
   canRemove = true,
 }: WorkloadLineProps) {
-  const modelOptions = MODELS_BY_PROVIDER[line.provider];
+  const baseModelOptions = MODELS_BY_PROVIDER[line.provider];
+  const modelOptions = baseModelOptions.some((m) => m.value === line.model)
+    ? baseModelOptions
+    : [{ value: line.model, label: line.model }, ...baseModelOptions];
 
   const getFieldMeta = (
     field: WorkloadLineField

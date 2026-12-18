@@ -18,11 +18,10 @@ test("token consumption calculations are deterministic", () => {
 });
 
 test("input, output, total monthly cost, and cost per request follow exact formula", () => {
-    // 100,000 requests * 1,500 input tokens * $2.50 / 1M = $375.00
+
     const inputCost = calculateInputTokenCost(100_000, 1_500, 2.5);
     assert.equal(inputCost, 375);
 
-    // 100,000 requests * 400 output tokens * $10.00 / 1M = $400.00
     const outputCost = calculateOutputTokenCost(100_000, 400, 10);
     assert.equal(outputCost, 400);
 

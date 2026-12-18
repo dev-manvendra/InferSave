@@ -59,22 +59,29 @@ export const MODELS_BY_PROVIDER: Record<
   Array<{ value: string; label: string }>
 > = {
   openai: [
-    { value: "gpt-4o", label: "GPT-4o" },
-    { value: "gpt-4o-mini", label: "GPT-4o mini" },
-    { value: "o3-mini", label: "o3-mini" },
+    { value: "gpt-6.3-astra", label: "GPT-6.3 Astra" },
+    { value: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
+    { value: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
+    { value: "gpt-6-luna", label: "GPT-6 Luna" },
   ],
   anthropic: [
-    { value: "claude-3-7-sonnet", label: "Claude 3.7 Sonnet" },
-    { value: "claude-3-5-haiku", label: "Claude 3.5 Haiku" },
+    { value: "claude-fable-5-2", label: "Claude Fable 5.2" },
+    { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+    { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
+    { value: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
   ],
   google: [
-    { value: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
-    { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+    { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
+    { value: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
+    { value: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite" },
   ],
   open_weight: [
-    { value: "llama-3.3-70b", label: "Llama 3.3 70B" },
-    { value: "deepseek-v3", label: "DeepSeek V3" },
-    { value: "mistral-large", label: "Mistral Large" },
+    { value: "mistral-large-4", label: "Mistral Large 4" },
+    { value: "mistral-small-2603", label: "Mistral Small 4" },
+    { value: "deepseek-v4-pro", label: "DeepSeek V4 Pro" },
+    { value: "deepseek-flash", label: "DeepSeek V4.1 Flash 1214" },
+    { value: "openai/gpt-oss-120b", label: "GPT-OSS 120B (Groq)" },
+    { value: "openai/gpt-oss-20b", label: "GPT-OSS 20B (Groq)" },
   ],
 };
 
