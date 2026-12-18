@@ -2,6 +2,8 @@ import { useId, type ComponentPropsWithRef } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+import type { FieldHighlightStatus } from "./Input";
+
 export interface SelectOption {
   value: string;
   label: string;
@@ -10,6 +12,8 @@ export interface SelectOption {
 
 export interface SelectProps extends ComponentPropsWithRef<"select"> {
   label?: string;
+  labelBadge?: string;
+  status?: FieldHighlightStatus;
   error?: string;
   hint?: string;
   placeholder?: string;
@@ -19,6 +23,8 @@ export interface SelectProps extends ComponentPropsWithRef<"select"> {
 export function Select({
   id,
   label,
+  labelBadge,
+  status = "default",
   error,
   hint,
   placeholder,
@@ -35,12 +41,28 @@ export function Select({
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label
-          htmlFor={selectId}
-          className="block text-sm font-medium text-neutral-800"
-        >
-          {label}
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor={selectId}
+            className="block text-sm font-medium text-neutral-800"
+          >
+            {label}
+          </label>
+          {labelBadge && (
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                status === "missing"
+                  ? "bg-amber-100 text-amber-800"
+                  : status === "inferred"
+                    ? "bg-sky-100 text-sky-800"
+                    : "bg-neutral-100 text-neutral-700"
+              )}
+            >
+              {labelBadge}
+            </span>
+          )}
+        </div>
       )}
       <div className="relative">
         <select
@@ -51,7 +73,11 @@ export function Select({
             "h-10 w-full cursor-pointer appearance-none rounded-md border bg-white pr-9 pl-3 text-sm text-neutral-900 transition-colors duration-150 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-60 sm:h-9",
             error
               ? "border-red-500 focus:border-red-600 focus:ring-red-500/15"
-              : "border-neutral-300 hover:border-neutral-400 focus:border-neutral-900 focus:ring-neutral-900/10",
+              : status === "missing"
+                ? "border-amber-400 bg-amber-50/30 hover:border-amber-500 focus:border-amber-600 focus:ring-amber-500/15"
+                : status === "inferred"
+                  ? "border-sky-300 bg-sky-50/20 hover:border-sky-400 focus:border-sky-600 focus:ring-sky-500/15"
+                  : "border-neutral-300 hover:border-neutral-400 focus:border-neutral-900 focus:ring-neutral-900/10",
             className
           )}
           {...props}

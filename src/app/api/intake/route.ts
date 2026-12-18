@@ -91,6 +91,8 @@ export async function POST(request: Request) {
       { status: 200 }
     );
   } catch (error) {
+    console.error("[/api/intake] Extraction failed:", error);
+
     if (error instanceof LLMClientError) {
       const status =
         error.code === "MISSING_API_KEY"

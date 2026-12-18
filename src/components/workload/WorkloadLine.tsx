@@ -3,7 +3,7 @@
 import { AlertTriangle, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Input, type FieldHighlightStatus } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import type { LineFieldErrors } from "@/features/workload/schemas/workloadSchema";
 import {
@@ -12,6 +12,7 @@ import {
   TASK_TYPE_OPTIONS,
   type QualityRequirement,
   type TaskType,
+  type WorkloadLineField,
   type WorkloadLineItem,
 } from "@/features/workload/types";
 import { ProviderSelect } from "./ProviderSelect";
@@ -35,6 +36,18 @@ export function WorkloadLine({
 }: WorkloadLineProps) {
   const modelOptions = MODELS_BY_PROVIDER[line.provider];
 
+  const getFieldMeta = (
+    field: WorkloadLineField
+  ): { status: FieldHighlightStatus; labelBadge?: string } => {
+    if (line.missingFields?.includes(field)) {
+      return { status: "missing", labelBadge: "Missing" };
+    }
+    if (line.inferredFields?.includes(field)) {
+      return { status: "inferred", labelBadge: "Inferred" };
+    }
+    return { status: "default" };
+  };
+
   const clampPercentage = (raw: string): number | null => {
     if (raw.trim() === "") return null;
     const num = Number(raw);
@@ -52,6 +65,16 @@ export function WorkloadLine({
   const missingCount = line.missingFields?.length ?? 0;
   const inferredCount = line.inferredFields?.length ?? 0;
 
+  const providerMeta = getFieldMeta("provider");
+  const modelMeta = getFieldMeta("model");
+  const requestsMeta = getFieldMeta("monthlyRequests");
+  const inputTokensMeta = getFieldMeta("avgInputTokens");
+  const outputTokensMeta = getFieldMeta("avgOutputTokens");
+  const taskTypeMeta = getFieldMeta("taskType");
+  const qualityMeta = getFieldMeta("qualityRequirement");
+  const prefixMeta = getFieldMeta("repeatedPrefixPct");
+  const batchMeta = getFieldMeta("batchEligiblePct");
+
   return (
     <div className="rounded-lg border border-neutral-200 bg-neutral-50/50 p-4 transition-colors duration-150 hover:border-neutral-300 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200/80 pb-3">
@@ -68,7 +91,11 @@ export function WorkloadLine({
             </Badge>
           )}
           {inferredCount > 0 && (
-            <Badge variant="secondary" size="sm">
+            <Badge
+              variant="outline"
+              size="sm"
+              className="border-sky-200 bg-sky-50 text-sky-800"
+            >
               {inferredCount} inferred
             </Badge>
           )}
@@ -100,12 +127,16 @@ export function WorkloadLine({
 
         <ProviderSelect
           value={line.provider}
+          status={providerMeta.status}
+          labelBadge={providerMeta.labelBadge}
           onChange={(provider) => onUpdate(line.id, { provider })}
         />
 
         <Select
           label="Model"
           value={line.model}
+          status={modelMeta.status}
+          labelBadge={modelMeta.labelBadge}
           error={errors?.model}
           onChange={(e) => onUpdate(line.id, { model: e.target.value })}
           options={modelOptions}
@@ -117,6 +148,8 @@ export function WorkloadLine({
           min={1}
           placeholder="e.g. 100000"
           value={line.monthlyRequests ?? ""}
+          status={requestsMeta.status}
+          labelBadge={requestsMeta.labelBadge}
           error={errors?.monthlyRequests}
           onChange={(e) =>
             onUpdate(line.id, {
@@ -131,6 +164,8 @@ export function WorkloadLine({
           min={1}
           placeholder="e.g. 1200"
           value={line.avgInputTokens ?? ""}
+          status={inputTokensMeta.status}
+          labelBadge={inputTokensMeta.labelBadge}
           error={errors?.avgInputTokens}
           onChange={(e) =>
             onUpdate(line.id, {
@@ -145,6 +180,8 @@ export function WorkloadLine({
           min={0}
           placeholder="e.g. 350"
           value={line.avgOutputTokens ?? ""}
+          status={outputTokensMeta.status}
+          labelBadge={outputTokensMeta.labelBadge}
           error={errors?.avgOutputTokens}
           onChange={(e) =>
             onUpdate(line.id, {
@@ -156,6 +193,8 @@ export function WorkloadLine({
         <Select
           label="Task type"
           value={line.taskType}
+          status={taskTypeMeta.status}
+          labelBadge={taskTypeMeta.labelBadge}
           onChange={(e) =>
             onUpdate(line.id, { taskType: e.target.value as TaskType })
           }
@@ -165,6 +204,8 @@ export function WorkloadLine({
         <Select
           label="Quality requirement"
           value={line.qualityRequirement}
+          status={qualityMeta.status}
+          labelBadge={qualityMeta.labelBadge}
           onChange={(e) =>
             onUpdate(line.id, {
               qualityRequirement: e.target.value as QualityRequirement,
@@ -180,6 +221,8 @@ export function WorkloadLine({
           max={100}
           hint="Eligible for prompt caching"
           value={line.repeatedPrefixPct ?? ""}
+          status={prefixMeta.status}
+          labelBadge={prefixMeta.labelBadge}
           error={errors?.repeatedPrefixPct}
           onChange={(e) =>
             onUpdate(line.id, {
@@ -195,6 +238,8 @@ export function WorkloadLine({
           max={100}
           hint="Async jobs eligible for batch API"
           value={line.batchEligiblePct ?? ""}
+          status={batchMeta.status}
+          labelBadge={batchMeta.labelBadge}
           error={errors?.batchEligiblePct}
           onChange={(e) =>
             onUpdate(line.id, {

@@ -50,7 +50,10 @@ export function WorkloadForm() {
     {}
   );
   const [isCalculating, setIsCalculating] = useState(false);
-  const [submittedNotice, setSubmittedNotice] = useState(false);
+  const [isConfirmed, setIsConfirmed] = useState(false);
+  const [extractedLineCount, setExtractedLineCount] = useState<number | null>(
+    null
+  );
 
   const handleAnalyzeDescription = async () => {
     const trimmed = draft.description.trim();
@@ -96,7 +99,10 @@ export function WorkloadForm() {
       setLines(payload.lines);
       setValidationErrors([]);
       setLineErrors({});
+      setIsConfirmed(false);
+      setExtractedLineCount(payload.lines.length);
       setExtractionStatus("success");
+      setMode("manual");
     } catch {
       setExtractionStatus("error");
       setExtractionError(
@@ -107,7 +113,7 @@ export function WorkloadForm() {
 
   const handleUpdateLine = (id: string, patch: Partial<WorkloadLineItem>) => {
     updateLine(id, patch);
-    setSubmittedNotice(false);
+    setIsConfirmed(false);
     if (lineErrors[id]) {
       setLineErrors((prev) => {
         const nextLineErrors = { ...prev[id] };
@@ -121,7 +127,7 @@ export function WorkloadForm() {
 
   const handleRemoveLine = (id: string) => {
     removeLine(id);
-    setSubmittedNotice(false);
+    setIsConfirmed(false);
     setLineErrors((prev) => {
       const copy = { ...prev };
       delete copy[id];
@@ -131,7 +137,7 @@ export function WorkloadForm() {
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmittedNotice(false);
+    setIsConfirmed(false);
     setIsCalculating(true);
 
     const result = validateWorkloadDraft(draft);
@@ -141,7 +147,7 @@ export function WorkloadForm() {
     setTimeout(() => {
       setIsCalculating(false);
       if (result.valid) {
-        setSubmittedNotice(true);
+        setIsConfirmed(true);
       }
     }, 350);
   };
@@ -152,8 +158,18 @@ export function WorkloadForm() {
     setExtractionError(null);
     setValidationErrors([]);
     setLineErrors({});
-    setSubmittedNotice(false);
+    setIsConfirmed(false);
+    setExtractedLineCount(null);
   };
+
+  const totalMissingFields = draft.lines.reduce(
+    (sum, line) => sum + (line.missingFields?.length ?? 0),
+    0
+  );
+  const totalInferredFields = draft.lines.reduce(
+    (sum, line) => sum + (line.inferredFields?.length ?? 0),
+    0
+  );
 
   if (!isHydrated) {
     return (
@@ -310,10 +326,53 @@ export function WorkloadForm() {
       ) : (
         <Card padding="lg">
           <form onSubmit={handleManualSubmit} className="space-y-6">
+            {extractedLineCount !== null && (
+              <div className="flex flex-col justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-2.5 text-sm text-emerald-950">
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="font-medium">
+                      Extracted {extractedLineCount}{" "}
+                      {extractedLineCount === 1
+                        ? "workload line"
+                        : "workload lines"}{" "}
+                      from your description
+                    </p>
+                    <p className="mt-0.5 text-xs text-emerald-800">
+                      Review and edit any field below.{" "}
+                      {totalMissingFields > 0
+                        ? `${totalMissingFields} missing ${
+                            totalMissingFields === 1 ? "field" : "fields"
+                          } must be supplied before proceeding.`
+                        : "All required fields are populated—confirm below to proceed."}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {totalInferredFields > 0 && (
+                    <Badge
+                      variant="outline"
+                      size="sm"
+                      className="border-sky-200 bg-sky-50 text-sky-800"
+                    >
+                      {totalInferredFields} inferred
+                    </Badge>
+                  )}
+                  {totalMissingFields > 0 && (
+                    <Badge variant="warning" size="sm">
+                      {totalMissingFields} missing
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-base font-semibold text-neutral-900">
-                  Manual Workload Lines
+                  {extractedLineCount !== null
+                    ? "Review & Edit Extracted Workloads"
+                    : "Manual Workload Lines"}
                 </h2>
                 <p className="text-xs text-neutral-500">
                   Your draft is saved automatically in this browser.
@@ -396,11 +455,11 @@ export function WorkloadForm() {
               </div>
             )}
 
-            {submittedNotice && validationErrors.length === 0 && (
+            {isConfirmed && validationErrors.length === 0 && (
               <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
                 <span>
-                  Workload validated ({draft.lines.length}{" "}
+                  Workload confirmed ({draft.lines.length}{" "}
                   {draft.lines.length === 1 ? "line" : "lines"}). Ready for the
                   deterministic cost engine.
                 </span>
@@ -412,7 +471,10 @@ export function WorkloadForm() {
                 type="button"
                 variant="outline"
                 className="w-full sm:w-auto"
-                onClick={addLine}
+                onClick={() => {
+                  setIsConfirmed(false);
+                  addLine();
+                }}
               >
                 <Plus className="h-4 w-4" />
                 Add another workload line
@@ -424,7 +486,10 @@ export function WorkloadForm() {
                 disabled={draft.lines.length === 0}
                 className="w-full sm:w-auto"
               >
-                {isCalculating ? "Validating workload…" : "Calculate LLM costs"}
+                <CheckCircle2 className="h-4 w-4" />
+                {isCalculating
+                  ? "Confirming workload…"
+                  : "Confirm & Calculate LLM costs"}
               </Button>
             </div>
           </form>
