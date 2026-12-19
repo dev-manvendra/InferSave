@@ -81,3 +81,107 @@ export interface CachingOptimizationResult {
   };
   recommendation: string;
 }
+
+export type BatchEligibilityReason =
+  | "ELIGIBLE"
+  | "NO_BATCH_ELIGIBLE_REQUESTS"
+  | "UNSUPPORTED_BY_MODEL"
+  | "NOT_COST_EFFECTIVE"
+  | "UNPRICED";
+
+export interface BatchOptimizationResult {
+  lineId: string;
+  lineName: string;
+  providerName: string;
+  modelDisplayName: string;
+  eligible: boolean;
+  eligibilityReason: BatchEligibilityReason;
+  batchProcessedPct: number;
+  batchRequestsMonthly: number;
+  realtimeRequestsMonthly: number;
+  estimatedSavings: EstimatedSavings;
+  tradeOffs: string[];
+  recommendation: string;
+}
+
+export type RoutingEligibilityReason =
+  | "ELIGIBLE"
+  | "ALREADY_ECONOMICAL"
+  | "STRICT_FRONTIER_ONLY"
+  | "NO_CHEAPER_ROUTING_TARGET"
+  | "UNPRICED";
+
+export interface RoutingOptimizationResult {
+  lineId: string;
+  lineName: string;
+  primaryModel: ModelEndpointSummary | null;
+  routedModel: ModelEndpointSummary | null;
+  eligible: boolean;
+  eligibilityReason: RoutingEligibilityReason;
+  routedTrafficPct: number;
+  routedRequestsMonthly: number;
+  primaryRequestsMonthly: number;
+  estimatedSavings: EstimatedSavings;
+  tradeOffs: string[];
+  recommendation: string;
+}
+
+export type CapacityEligibilityReason =
+  | "ELIGIBLE"
+  | "BELOW_VOLUME_THRESHOLD"
+  | "UNPRICED";
+
+export interface CapacityOptimizationResult {
+  lineId: string;
+  lineName: string;
+  providerName: string;
+  modelDisplayName: string;
+  eligible: boolean;
+  eligibilityReason: CapacityEligibilityReason;
+  monthlyTokens: number;
+  recommendedTierLabel: string;
+  discountPct: number;
+  estimatedSavings: EstimatedSavings;
+  tradeOffs: string[];
+  recommendation: string;
+}
+
+export interface OptimizationBreakdownItem {
+  strategy:
+    | "model_alternatives"
+    | "prompt_caching"
+    | "batch_processing"
+    | "tiered_routing"
+    | "committed_capacity";
+  label: string;
+  monthlySavings: number;
+  annualSavings: number;
+  shareOfSavingsPct: number;
+}
+
+export interface WorkloadOptimizationLineSummary {
+  lineId: string;
+  lineName: string;
+  baselineMonthlyCost: number;
+  optimizedMonthlyCost: number;
+  monthlySavings: number;
+  annualSavings: number;
+  savingsPct: number;
+  modelRecommendations: WorkloadModelRecommendationResult;
+  caching: CachingOptimizationResult;
+  batch: BatchOptimizationResult;
+  routing: RoutingOptimizationResult;
+  capacity: CapacityOptimizationResult;
+}
+
+export interface WorkloadOptimizationSummary {
+  catalogVerifiedAt: string;
+  currentMonthlyCost: number;
+  optimizedMonthlyCost: number;
+  totalMonthlySavings: number;
+  totalAnnualSavings: number;
+  totalSavingsPct: number;
+  breakdown: OptimizationBreakdownItem[];
+  lines: WorkloadOptimizationLineSummary[];
+  highSavingsEligible: boolean;
+}
