@@ -14,9 +14,13 @@ import {
   loadSubmittedWorkload,
   type SubmittedWorkloadRecord,
 } from "@/features/workload/utils/submittedWorkloadStorage";
+import { calculateWorkloadOptimizations } from "@/optimization";
 import { CostBreakdownCharts } from "./CostBreakdownCharts";
 import { CostSummaryCards } from "./CostSummaryCards";
 import { ModelCostTable } from "./ModelCostTable";
+import { OptimizationBreakdownSection } from "./OptimizationBreakdownSection";
+import { OptimizationHeroCards } from "./OptimizationHeroCards";
+import { OptimizationRecommendationsSection } from "./OptimizationRecommendationsSection";
 import { WorkloadCostTable } from "./WorkloadCostTable";
 
 const emptySubscribe = () => () => {};
@@ -115,6 +119,7 @@ export function ResultsView() {
     ? submitted!.lines
     : EXAMPLE_WORKLOAD_LINES;
   const calculation = calculateWorkloadCosts(activeLines);
+  const optimization = calculateWorkloadOptimizations(activeLines);
   const pricedLines = calculation.lines.filter(
     (line): line is PricedWorkloadLineResult => line.status === "calculated"
   );
@@ -205,6 +210,12 @@ export function ResultsView() {
           </p>
         </div>
       )}
+
+      <OptimizationHeroCards optimization={optimization} />
+
+      <OptimizationBreakdownSection optimization={optimization} />
+
+      <OptimizationRecommendationsSection lines={optimization.lines} />
 
       <CostSummaryCards totals={calculation.totals} />
 
