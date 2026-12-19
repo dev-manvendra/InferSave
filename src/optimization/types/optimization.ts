@@ -166,16 +166,36 @@ export interface CapacityOptimizationResult {
 }
 
 export interface OptimizationBreakdownItem {
+  step: number;
   strategy:
     | "model_alternatives"
+    | "tiered_routing"
     | "prompt_caching"
     | "batch_processing"
-    | "tiered_routing"
     | "committed_capacity";
   label: string;
+  costBefore: number;
+  costAfter: number;
   monthlySavings: number;
   annualSavings: number;
   shareOfSavingsPct: number;
+}
+
+export interface AppliedOptimizationStep {
+  step: number;
+  strategy:
+    | "model_alternatives"
+    | "tiered_routing"
+    | "prompt_caching"
+    | "batch_processing"
+    | "committed_capacity";
+  label: string;
+  applied: boolean;
+  reason: string;
+  costBefore: number;
+  costAfter: number;
+  monthlySavings: number;
+  annualSavings: number;
 }
 
 export interface WorkloadOptimizationLineSummary {
@@ -186,6 +206,8 @@ export interface WorkloadOptimizationLineSummary {
   monthlySavings: number;
   annualSavings: number;
   savingsPct: number;
+  hasApplicableOptimizations: boolean;
+  steps: AppliedOptimizationStep[];
   modelRecommendations: WorkloadModelRecommendationResult;
   caching: CachingOptimizationResult;
   batch: BatchOptimizationResult;
@@ -195,6 +217,7 @@ export interface WorkloadOptimizationLineSummary {
 
 export interface WorkloadOptimizationSummary {
   catalogVerifiedAt: string;
+  documentedOrder: string[];
   currentMonthlyCost: number;
   optimizedMonthlyCost: number;
   totalMonthlySavings: number;

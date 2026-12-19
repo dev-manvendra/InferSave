@@ -19,13 +19,17 @@ export {
   analyzeTieredRouting,
   analyzeTieredRoutingForLine,
 } from "./engine/routing-optimizer.ts";
-export { calculateWorkloadOptimizations } from "./engine/savings-calculator.ts";
+export {
+  calculateWorkloadOptimizations,
+  DOCUMENTED_OPTIMIZATION_ORDER,
+} from "./engine/savings-calculator.ts";
 export {
   modelAlternativeRecommendationSchema,
   modelEndpointSummarySchema,
   workloadModelRecommendationResultSchema,
 } from "./schemas/recommendation-schema.ts";
 export type {
+  AppliedOptimizationStep,
   BatchEligibilityReason,
   BatchOptimizationResult,
   CacheAdditionalCharges,

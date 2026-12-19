@@ -84,16 +84,54 @@ test("capacity optimizer marks low-volume workloads below threshold", () => {
   assert.equal(result.netCost, result.eligibleSpend);
 });
 
-test("savings calculator aggregates all levers without exceeding baseline spend", () => {
+test("savings calculator aggregates all levers in documented order without double-counting", () => {
   const summary = calculateWorkloadOptimizations([makeLine()]);
 
+  assert.equal(summary.documentedOrder.length, 4);
   assert.ok(summary.currentMonthlyCost > 0);
   assert.ok(summary.optimizedMonthlyCost >= 0);
   assert.ok(summary.optimizedMonthlyCost < summary.currentMonthlyCost);
   assert.equal(
-    Number((summary.currentMonthlyCost - summary.optimizedMonthlyCost).toFixed(4)),
-    Number(summary.totalMonthlySavings.toFixed(4))
+    Number((summary.currentMonthlyCost - summary.optimizedMonthlyCost).toFixed(6)),
+    Number(summary.totalMonthlySavings.toFixed(6))
   );
   assert.equal(summary.breakdown.length, 5);
   assert.equal(summary.highSavingsEligible, true);
+
+  const lineSummary = summary.lines[0];
+  assert.equal(lineSummary.hasApplicableOptimizations, true);
+  assert.equal(lineSummary.steps.length, 4);
+  for (let i = 1; i < lineSummary.steps.length; i += 1) {
+    assert.equal(
+      Number(lineSummary.steps[i].costBefore.toFixed(8)),
+      Number(lineSummary.steps[i - 1].costAfter.toFixed(8))
+    );
+  }
+  const sumOfSteps = lineSummary.steps.reduce(
+    (sum, s) => sum + s.monthlySavings,
+    0
+  );
+  assert.equal(
+    Number(sumOfSteps.toFixed(8)),
+    Number(lineSummary.monthlySavings.toFixed(8))
+  );
+});
+
+test("savings calculator supports workloads with no applicable optimizations", () => {
+  const noOptLine = makeLine({
+    provider: "open_weight",
+    model: "mistral-5-nano",
+    monthlyRequests: 5_000,
+    avgInputTokens: 200,
+    avgOutputTokens: 50,
+    qualityRequirement: "fast_economical",
+    repeatedPrefixPct: 0,
+    batchEligiblePct: 0,
+  });
+
+  const summary = calculateWorkloadOptimizations([noOptLine]);
+  assert.equal(summary.totalMonthlySavings, 0);
+  assert.equal(summary.optimizedMonthlyCost, summary.currentMonthlyCost);
+  assert.equal(summary.lines[0].hasApplicableOptimizations, false);
+  assert.equal(summary.highSavingsEligible, false);
 });
