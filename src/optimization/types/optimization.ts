@@ -152,9 +152,14 @@ export interface CapacityOptimizationResult {
   modelDisplayName: string;
   eligible: boolean;
   eligibilityReason: CapacityEligibilityReason;
+  isGuaranteed: boolean;
   monthlyTokens: number;
+  eligibleSpend: number;
   recommendedTierLabel: string;
   discountPct: number;
+  estimatedDiscount: EstimatedSavings;
+  netCost: number;
+  commitmentCaveat: string;
   estimatedSavings: EstimatedSavings;
   tradeOffs: string[];
   recommendation: string;

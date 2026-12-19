@@ -55,22 +55,33 @@ test("routing optimizer skips already economical models", () => {
   assert.equal(result.eligibilityReason, "ALREADY_ECONOMICAL");
 });
 
-test("capacity optimizer awards tiered discount above 100M monthly tokens", () => {
-  // 300k * (2000 + 400) = 720M tokens => Reserved Capacity Tier (18%)
+test("capacity optimizer applies assumed 20% discount with commitment caveat", () => {
   const result = analyzeCommittedCapacityForLine(makeLine());
 
   assert.equal(result.eligible, true);
-  assert.equal(result.discountPct, 18);
-  assert.ok(result.estimatedSavings.monthlyUsd > 0);
+  assert.equal(result.isGuaranteed, false);
+  assert.equal(result.discountPct, 20);
+  assert.ok(result.eligibleSpend > 0);
+  assert.equal(
+    Number((result.eligibleSpend * 0.2).toFixed(4)),
+    Number(result.estimatedDiscount.monthlyUsd.toFixed(4))
+  );
+  assert.equal(
+    Number((result.eligibleSpend - result.estimatedDiscount.monthlyUsd).toFixed(4)),
+    Number(result.netCost.toFixed(4))
+  );
+  assert.ok(result.commitmentCaveat.toLowerCase().includes("not a guaranteed"));
 });
 
 test("capacity optimizer marks low-volume workloads below threshold", () => {
   const result = analyzeCommittedCapacityForLine(
-    makeLine({ monthlyRequests: 10_000 })
+    makeLine({ monthlyRequests: 5_000 })
   );
 
   assert.equal(result.eligible, false);
   assert.equal(result.eligibilityReason, "BELOW_VOLUME_THRESHOLD");
+  assert.equal(result.estimatedDiscount.monthlyUsd, 0);
+  assert.equal(result.netCost, result.eligibleSpend);
 });
 
 test("savings calculator aggregates all levers without exceeding baseline spend", () => {

@@ -8,31 +8,12 @@ import { confirmedWorkloadLineSchema } from "../../features/workload/schemas/wor
 import type { WorkloadLineItem } from "../../features/workload/types.ts";
 import type { CapacityOptimizationResult } from "../types/optimization.ts";
 
-interface CapacityTier {
-  minMonthlyTokens: number;
-  label: string;
-  discountPct: number;
-}
-
-const CAPACITY_TIERS: CapacityTier[] = [
-  {
-    minMonthlyTokens: 2_000_000_000,
-    label: "Enterprise Provisioned Throughput (2B+ tokens/mo)",
-    discountPct: 25,
-  },
-  {
-    minMonthlyTokens: 500_000_000,
-    label: "Reserved Capacity Tier (500M+ tokens/mo)",
-    discountPct: 18,
-  },
-  {
-    minMonthlyTokens: 100_000_000,
-    label: "Committed Spend Tier (100M+ tokens/mo)",
-    discountPct: 10,
-  },
-];
-
+export const ASSUMED_COMMITTED_DISCOUNT_PCT = 20;
 const MIN_TOKENS_FOR_CAPACITY = 100_000_000;
+const MIN_MONTHLY_SPEND_FOR_CAPACITY_USD = 500;
+
+const COMMITMENT_CAVEAT =
+  "Assumes a 20% committed-capacity discount against eligible list-price usage. This is not a guaranteed saving: actual discounts depend on provider-specific contract terms, minimum spend or provisioned-throughput commitments, term length, and steady baseline utilization.";
 
 export function analyzeCommittedCapacityForLine(
   line: WorkloadLineItem,
@@ -47,9 +28,14 @@ export function analyzeCommittedCapacityForLine(
       modelDisplayName: line.model,
       eligible: false,
       eligibilityReason: "UNPRICED",
+      isGuaranteed: false,
       monthlyTokens: 0,
+      eligibleSpend: 0,
       recommendedTierLabel: "None",
       discountPct: 0,
+      estimatedDiscount: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
+      netCost: 0,
+      commitmentCaveat: COMMITMENT_CAVEAT,
       estimatedSavings: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
       tradeOffs: [],
       recommendation:
@@ -67,9 +53,14 @@ export function analyzeCommittedCapacityForLine(
       modelDisplayName: confirmed.model,
       eligible: false,
       eligibilityReason: "UNPRICED",
+      isGuaranteed: false,
       monthlyTokens: 0,
+      eligibleSpend: 0,
       recommendedTierLabel: "None",
       discountPct: 0,
+      estimatedDiscount: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
+      netCost: 0,
+      commitmentCaveat: COMMITMENT_CAVEAT,
       estimatedSavings: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
       tradeOffs: [],
       recommendation: `Model "${confirmed.model}" was not found in the catalog.`,
@@ -85,11 +76,12 @@ export function analyzeCommittedCapacityForLine(
     outputPricePer1M: pricing.output,
   });
 
-  const matchedTier = CAPACITY_TIERS.find(
-    (tier) => metrics.totalMonthlyTokens >= tier.minMonthlyTokens
-  );
+  const eligibleSpend = metrics.totalMonthlyCost;
+  const meetsVolumeOrSpend =
+    metrics.totalMonthlyTokens >= MIN_TOKENS_FOR_CAPACITY ||
+    eligibleSpend >= MIN_MONTHLY_SPEND_FOR_CAPACITY_USD;
 
-  if (!matchedTier) {
+  if (!meetsVolumeOrSpend) {
     return {
       lineId: confirmed.id,
       lineName: confirmed.name,
@@ -97,18 +89,30 @@ export function analyzeCommittedCapacityForLine(
       modelDisplayName: pricing.displayName,
       eligible: false,
       eligibilityReason: "BELOW_VOLUME_THRESHOLD",
+      isGuaranteed: false,
       monthlyTokens: metrics.totalMonthlyTokens,
+      eligibleSpend,
       recommendedTierLabel: "Pay-as-you-go",
       discountPct: 0,
+      estimatedDiscount: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
+      netCost: eligibleSpend,
+      commitmentCaveat: COMMITMENT_CAVEAT,
       estimatedSavings: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
       tradeOffs: [],
-      recommendation: `Monthly volume (${(metrics.totalMonthlyTokens / 1_000_000).toFixed(1)}M tokens) is below the ${(MIN_TOKENS_FOR_CAPACITY / 1_000_000).toFixed(0)}M-token threshold where committed capacity discounts typically apply.`,
+      recommendation: `Monthly usage (${(metrics.totalMonthlyTokens / 1_000_000).toFixed(1)}M tokens, $${eligibleSpend.toFixed(2)}/mo) is below the threshold where committed-capacity agreements typically apply.`,
     };
   }
 
-  const monthlySavings =
-    metrics.totalMonthlyCost * (matchedTier.discountPct / 100);
-  const annualSavings = monthlySavings * 12;
+  const monthlyDiscount =
+    eligibleSpend * (ASSUMED_COMMITTED_DISCOUNT_PCT / 100);
+  const annualDiscount = monthlyDiscount * 12;
+  const netCost = Math.max(0, eligibleSpend - monthlyDiscount);
+
+  const estimatedDiscount = {
+    monthlyUsd: monthlyDiscount,
+    annualUsd: annualDiscount,
+    percentage: ASSUMED_COMMITTED_DISCOUNT_PCT,
+  };
 
   return {
     lineId: confirmed.id,
@@ -117,19 +121,20 @@ export function analyzeCommittedCapacityForLine(
     modelDisplayName: pricing.displayName,
     eligible: true,
     eligibilityReason: "ELIGIBLE",
+    isGuaranteed: false,
     monthlyTokens: metrics.totalMonthlyTokens,
-    recommendedTierLabel: matchedTier.label,
-    discountPct: matchedTier.discountPct,
-    estimatedSavings: {
-      monthlyUsd: monthlySavings,
-      annualUsd: annualSavings,
-      percentage: matchedTier.discountPct,
-    },
+    eligibleSpend,
+    recommendedTierLabel: "Committed Capacity / Provisioned Throughput (20% assumed)",
+    discountPct: ASSUMED_COMMITTED_DISCOUNT_PCT,
+    estimatedDiscount,
+    netCost,
+    commitmentCaveat: COMMITMENT_CAVEAT,
+    estimatedSavings: estimatedDiscount,
     tradeOffs: [
-      "Requires a monthly or annual spend commitment (or provisioned throughput reservation) with the provider.",
-      "Under-utilized reserved capacity still incurs the committed baseline fee.",
+      "Requires an upfront monthly or annual spend/throughput commitment with the provider.",
+      "Under-utilized reserved capacity still incurs the committed baseline fee, so savings are not guaranteed if traffic fluctuates.",
     ],
-    recommendation: `With ${(metrics.totalMonthlyTokens / 1_000_000).toFixed(1)}M monthly tokens on ${pricing.displayName}, negotiate ${matchedTier.label} for an estimated ${matchedTier.discountPct}% discount ($${monthlySavings.toFixed(2)}/mo).`,
+    recommendation: `Potential (non-guaranteed) ${ASSUMED_COMMITTED_DISCOUNT_PCT}% committed-capacity discount on $${eligibleSpend.toFixed(2)}/mo list-price usage: ~$${monthlyDiscount.toFixed(2)}/mo off ($${netCost.toFixed(2)}/mo net), subject to provider commitment terms.`,
   };
 }
 
