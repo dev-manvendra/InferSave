@@ -38,6 +38,7 @@ export type {
   ModelEndpointSummary,
   OptimizationBreakdownItem,
   RecommendationCostDifference,
+  RoutingCategoryAllocation,
   RoutingEligibilityReason,
   RoutingOptimizationResult,
   WorkloadModelRecommendationResult,

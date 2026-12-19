@@ -31,6 +31,16 @@ test("routing optimizer identifies hybrid routing savings for flagship/mid-tier 
 
   assert.equal(result.eligible, true);
   assert.equal(result.eligibilityReason, "ELIGIBLE");
+  assert.ok(result.proposedStrategy.length > 0);
+  assert.ok(result.modelAllocation.length >= 2);
+  const totalPct = result.modelAllocation.reduce(
+    (sum, item) => sum + item.trafficPct,
+    0
+  );
+  assert.equal(totalPct, 100);
+  assert.ok(result.estimatedMonthlyCost < result.baselineMonthlyCost);
+  assert.ok(result.assumptions.length > 0);
+  assert.ok(result.qualityConsiderations.length > 0);
   assert.ok(result.routedTrafficPct > 0);
   assert.ok(result.routedModel !== null);
   assert.ok(result.estimatedSavings.monthlyUsd > 0);

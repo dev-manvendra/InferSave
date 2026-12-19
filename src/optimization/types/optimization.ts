@@ -111,6 +111,14 @@ export type RoutingEligibilityReason =
   | "NO_CHEAPER_ROUTING_TARGET"
   | "UNPRICED";
 
+export interface RoutingCategoryAllocation {
+  category: string;
+  description: string;
+  trafficPct: number;
+  monthlyRequests: number;
+  model: ModelEndpointSummary;
+}
+
 export interface RoutingOptimizationResult {
   lineId: string;
   lineName: string;
@@ -118,10 +126,16 @@ export interface RoutingOptimizationResult {
   routedModel: ModelEndpointSummary | null;
   eligible: boolean;
   eligibilityReason: RoutingEligibilityReason;
+  proposedStrategy: string;
+  modelAllocation: RoutingCategoryAllocation[];
+  baselineMonthlyCost: number;
+  estimatedMonthlyCost: number;
   routedTrafficPct: number;
   routedRequestsMonthly: number;
   primaryRequestsMonthly: number;
   estimatedSavings: EstimatedSavings;
+  assumptions: string[];
+  qualityConsiderations: string[];
   tradeOffs: string[];
   recommendation: string;
 }
