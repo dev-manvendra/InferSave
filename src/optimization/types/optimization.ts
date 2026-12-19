@@ -50,3 +50,34 @@ export interface WorkloadModelRecommendationResult {
   alternatives: ModelAlternativeRecommendation[];
   message: string;
 }
+
+export type CacheEligibilityReason =
+  | "ELIGIBLE"
+  | "NO_REPEATED_PREFIX"
+  | "UNSUPPORTED_BY_MODEL"
+  | "BELOW_MIN_TOKENS"
+  | "NOT_COST_EFFECTIVE"
+  | "UNPRICED";
+
+export interface CacheAdditionalCharges {
+  cacheWriteCost: number;
+  cacheStorageCost: number;
+  total: number;
+}
+
+export interface CachingOptimizationResult {
+  lineId: string;
+  lineName: string;
+  providerName: string;
+  modelDisplayName: string;
+  eligible: boolean;
+  eligibilityReason: CacheEligibilityReason;
+  minCacheableTokens: number;
+  repeatedPrefixTokensPerRequest: number;
+  estimatedCachedTokensMonthly: number;
+  additionalCharges: CacheAdditionalCharges;
+  netSavings: EstimatedSavings & {
+    percentageOfLineSpend: number;
+  };
+  recommendation: string;
+}
