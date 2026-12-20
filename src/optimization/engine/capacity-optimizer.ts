@@ -68,6 +68,32 @@ export function analyzeCommittedCapacityForLine(
   }
 
   const { providerName, pricing } = lookup.match;
+  if (
+    !Number.isFinite(pricing.input) ||
+    pricing.input < 0 ||
+    !Number.isFinite(pricing.output) ||
+    pricing.output < 0
+  ) {
+    return {
+      lineId: confirmed.id,
+      lineName: confirmed.name,
+      providerName,
+      modelDisplayName: pricing.displayName,
+      eligible: false,
+      eligibilityReason: "UNPRICED",
+      isGuaranteed: false,
+      monthlyTokens: 0,
+      eligibleSpend: 0,
+      recommendedTierLabel: "None",
+      discountPct: 0,
+      estimatedDiscount: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
+      netCost: 0,
+      commitmentCaveat: COMMITMENT_CAVEAT,
+      estimatedSavings: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
+      tradeOffs: [],
+      recommendation: `Pricing rates are missing or invalid for "${pricing.displayName}".`,
+    };
+  }
   const metrics = calculateMonthlyCostMetrics({
     monthlyRequests: confirmed.monthlyRequests,
     avgInputTokens: confirmed.avgInputTokens,

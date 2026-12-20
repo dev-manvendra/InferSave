@@ -240,6 +240,17 @@ export function analyzeTieredRoutingForLine(
   }
 
   const { providerId, providerName, pricing: currentPricing } = lookup.match;
+  if (
+    !Number.isFinite(currentPricing.input) ||
+    currentPricing.input < 0 ||
+    !Number.isFinite(currentPricing.output) ||
+    currentPricing.output < 0
+  ) {
+    return buildUnpricedResult(
+      line,
+      `Pricing rates are missing or invalid for "${currentPricing.displayName}".`
+    );
+  }
   const baselineMetrics = calculateMonthlyCostMetrics({
     monthlyRequests: confirmed.monthlyRequests,
     avgInputTokens: confirmed.avgInputTokens,

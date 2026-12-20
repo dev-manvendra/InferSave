@@ -51,6 +51,27 @@ export function analyzeBatchProcessingForLine(
   }
 
   const { providerName, pricing } = lookup.match;
+  if (
+    !Number.isFinite(pricing.input) ||
+    pricing.input < 0 ||
+    !Number.isFinite(pricing.output) ||
+    pricing.output < 0
+  ) {
+    return {
+      lineId: confirmed.id,
+      lineName: confirmed.name,
+      providerName,
+      modelDisplayName: pricing.displayName,
+      eligible: false,
+      eligibilityReason: "UNPRICED",
+      batchProcessedPct: 0,
+      batchRequestsMonthly: 0,
+      realtimeRequestsMonthly: confirmed.monthlyRequests,
+      estimatedSavings: { monthlyUsd: 0, annualUsd: 0, percentage: 0 },
+      tradeOffs: [],
+      recommendation: `Pricing rates are missing or invalid for "${pricing.displayName}".`,
+    };
+  }
   const batchEligiblePct = confirmed.batchEligiblePct;
 
   if (batchEligiblePct <= 0) {

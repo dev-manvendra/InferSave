@@ -87,6 +87,32 @@ export function analyzePromptCachingForLine(
   }
 
   const { providerId, providerName, pricing } = lookup.match;
+  if (
+    !Number.isFinite(pricing.input) ||
+    pricing.input < 0 ||
+    !Number.isFinite(pricing.output) ||
+    pricing.output < 0
+  ) {
+    return {
+      lineId: confirmed.id,
+      lineName: confirmed.name,
+      providerName,
+      modelDisplayName: pricing.displayName,
+      eligible: false,
+      eligibilityReason: "UNPRICED",
+      minCacheableTokens: 1_024,
+      repeatedPrefixTokensPerRequest: 0,
+      estimatedCachedTokensMonthly: 0,
+      additionalCharges: { cacheWriteCost: 0, cacheStorageCost: 0, total: 0 },
+      netSavings: {
+        monthlyUsd: 0,
+        annualUsd: 0,
+        percentage: 0,
+        percentageOfLineSpend: 0,
+      },
+      recommendation: `Pricing rates are missing or invalid for "${pricing.displayName}".`,
+    };
+  }
   const minCacheableTokens = MIN_CACHEABLE_TOKENS_BY_PROVIDER[providerId] ?? 1_024;
   const repeatedPrefixTokensPerRequest = Math.round(
     confirmed.avgInputTokens * (confirmed.repeatedPrefixPct / 100)

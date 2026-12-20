@@ -213,6 +213,22 @@ export function recommendModelAlternativesForLine(
   }
 
   const currentPricing = currentLookup.match.pricing;
+  if (
+    !Number.isFinite(currentPricing.input) ||
+    currentPricing.input < 0 ||
+    !Number.isFinite(currentPricing.output) ||
+    currentPricing.output < 0
+  ) {
+    return {
+      lineId: confirmed.id,
+      lineName: confirmed.name,
+      taskType: confirmed.taskType,
+      qualityRequirement: confirmed.qualityRequirement,
+      status: "unpriced",
+      alternatives: [],
+      message: `Pricing rates are missing or invalid for "${currentPricing.displayName}".`,
+    };
+  }
   const currentMetrics = calculateMonthlyCostMetrics({
     monthlyRequests: confirmed.monthlyRequests,
     avgInputTokens: confirmed.avgInputTokens,
