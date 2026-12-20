@@ -3,6 +3,12 @@ export {
   type BuildReportInput,
 } from "./services/build-report.ts";
 export {
+  downloadOptimizationCsv,
+  downloadWorkloadCsv,
+  generateOptimizationCsv,
+  generateWorkloadCsv,
+} from "./services/export-csv.ts";
+export {
   buildReportPdfDocument,
   downloadReportPdf,
   generateReportPdfBytes,

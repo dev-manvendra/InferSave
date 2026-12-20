@@ -17,7 +17,9 @@ import { calculateWorkloadCosts } from "@/features/cost-engine/costService";
 import type { PricedWorkloadLineResult } from "@/features/cost-engine/types";
 import {
   buildCostOptimizationReport,
+  downloadOptimizationCsv,
   downloadReportPdf,
+  downloadWorkloadCsv,
 } from "@/features/reports";
 import {
   clearSubmittedWorkload,
@@ -138,24 +140,34 @@ export function ResultsView() {
     (line): line is PricedWorkloadLineResult => line.status === "calculated"
   );
 
+  const buildCurrentReport = () =>
+    buildCostOptimizationReport({
+      reportId: hasSubmitted
+        ? `rpt_${submitted!.submittedAt.slice(0, 10).replace(/-/g, "")}`
+        : "rpt_example",
+      createdAt: hasSubmitted
+        ? submitted!.submittedAt
+        : "2026-12-20T00:00:00.000Z",
+      lines: activeLines,
+      costResult: calculation,
+      optimization,
+    });
+
   const handleDownloadPdf = () => {
     setIsExportingPdf(true);
     try {
-      const report = buildCostOptimizationReport({
-        reportId: hasSubmitted
-          ? `rpt_${submitted!.submittedAt.slice(0, 10).replace(/-/g, "")}`
-          : "rpt_example",
-        createdAt: hasSubmitted
-          ? submitted!.submittedAt
-          : "2026-12-20T00:00:00.000Z",
-        lines: activeLines,
-        costResult: calculation,
-        optimization,
-      });
-      downloadReportPdf(report);
+      downloadReportPdf(buildCurrentReport());
     } finally {
       setIsExportingPdf(false);
     }
+  };
+
+  const handleDownloadWorkloadCsv = () => {
+    downloadWorkloadCsv(buildCurrentReport());
+  };
+
+  const handleDownloadOptimizationCsv = () => {
+    downloadOptimizationCsv(buildCurrentReport());
   };
 
   return (
@@ -190,6 +202,24 @@ export function ResultsView() {
           >
             <Download className="h-3.5 w-3.5" />
             Download PDF
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleDownloadWorkloadCsv}
+          >
+            <Download className="h-3.5 w-3.5" />
+            Workload CSV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleDownloadOptimizationCsv}
+          >
+            <Download className="h-3.5 w-3.5" />
+            Optimizations CSV
           </Button>
           <Link href="/analyze">
             <Button variant="outline" size="sm">
