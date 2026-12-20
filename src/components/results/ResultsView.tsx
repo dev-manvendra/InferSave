@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Calculator,
   ChevronDown,
+  Download,
   FileSpreadsheet,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -14,6 +15,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { calculateWorkloadCosts } from "@/features/cost-engine/costService";
 import type { PricedWorkloadLineResult } from "@/features/cost-engine/types";
+import {
+  buildCostOptimizationReport,
+  downloadReportPdf,
+} from "@/features/reports";
 import {
   clearSubmittedWorkload,
   EXAMPLE_WORKLOAD_LINES,
@@ -68,6 +73,7 @@ export function ResultsView() {
 
   const [showExample, setShowExample] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   if (!isHydrated) {
     return (
@@ -132,6 +138,26 @@ export function ResultsView() {
     (line): line is PricedWorkloadLineResult => line.status === "calculated"
   );
 
+  const handleDownloadPdf = () => {
+    setIsExportingPdf(true);
+    try {
+      const report = buildCostOptimizationReport({
+        reportId: hasSubmitted
+          ? `rpt_${submitted!.submittedAt.slice(0, 10).replace(/-/g, "")}`
+          : "rpt_example",
+        createdAt: hasSubmitted
+          ? submitted!.submittedAt
+          : "2026-12-20T00:00:00.000Z",
+        lines: activeLines,
+        costResult: calculation,
+        optimization,
+      });
+      downloadReportPdf(report);
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -155,6 +181,16 @@ export function ResultsView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            isLoading={isExportingPdf}
+            onClick={handleDownloadPdf}
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download PDF
+          </Button>
           <Link href="/analyze">
             <Button variant="outline" size="sm">
               <ArrowLeft className="h-3.5 w-3.5" />

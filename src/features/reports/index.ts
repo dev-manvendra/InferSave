@@ -3,6 +3,11 @@ export {
   type BuildReportInput,
 } from "./services/build-report.ts";
 export {
+  buildReportPdfDocument,
+  downloadReportPdf,
+  generateReportPdfBytes,
+} from "./services/export-pdf.ts";
+export {
   costOptimizationReportSchema,
   reportAssumptionsSectionSchema,
   reportBaselineLineCostSchema,
