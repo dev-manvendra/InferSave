@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowDownRight,
   Calendar,
   CheckCircle2,
@@ -84,6 +85,21 @@ export function OptimizationHeroCards({
           </p>
         </Card>
       </div>
+
+      {hasSavings && optimization.totalSavingsPct >= 65 && (
+        <Card
+          padding="md"
+          className="flex items-start gap-3 border-amber-200 bg-amber-50/60"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <p className="text-xs leading-relaxed text-amber-950">
+            <strong>Large savings projected ({optimization.totalSavingsPct.toFixed(1)}%):</strong>{" "}
+            This combines model changes with caching, batching, or capacity
+            discounts. Review the recommended model tiers and trade-offs below
+            and run an offline eval before shifting production traffic.
+          </p>
+        </Card>
+      )}
 
       {!hasSavings && optimization.currentMonthlyCost > 0 && (
         <Card

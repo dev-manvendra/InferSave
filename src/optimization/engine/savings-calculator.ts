@@ -345,9 +345,13 @@ export function calculateWorkloadOptimizations(
       });
 
       // Step 4: Committed Capacity (assumed 20% discount) recalculated on remaining spend
+      // Only eligible if post-optimization spend or token volume still meets commitment thresholds
       const costBeforeCapacity = activeCost;
+      const capacityEligibleOnRemaining =
+        capacity.eligible &&
+        (costBeforeCapacity >= 500 || capacity.monthlyTokens >= 100_000_000);
       const capacitySavings =
-        capacity.eligible && activeCost > 0
+        capacityEligibleOnRemaining && activeCost > 0
           ? activeCost * (ASSUMED_COMMITTED_DISCOUNT_PCT / 100)
           : 0;
       activeCost = Math.max(0, activeCost - capacitySavings);
@@ -357,9 +361,9 @@ export function calculateWorkloadOptimizations(
         strategy: "committed_capacity",
         label: "Committed Capacity (20% assumed)",
         applied: capacitySavings > 0,
-        reason: capacity.eligible
+        reason: capacityEligibleOnRemaining
           ? "Applied assumed 20% committed-capacity discount (subject to contract terms)."
-          : capacity.recommendation,
+          : "Post-optimization spend and volume are below committed-capacity thresholds.",
         costBefore: costBeforeCapacity,
         costAfter: activeCost,
         monthlySavings: capacitySavings,

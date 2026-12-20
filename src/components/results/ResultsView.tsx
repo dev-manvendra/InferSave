@@ -2,7 +2,13 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Calculator, FileSpreadsheet } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Calculator,
+  ChevronDown,
+  FileSpreadsheet,
+} from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -19,6 +25,7 @@ import { CostBreakdownCharts } from "./CostBreakdownCharts";
 import { CostSummaryCards } from "./CostSummaryCards";
 import { ModelCostTable } from "./ModelCostTable";
 import { OptimizationBreakdownSection } from "./OptimizationBreakdownSection";
+import { OptimizationCharts } from "./OptimizationCharts";
 import { OptimizationHeroCards } from "./OptimizationHeroCards";
 import { OptimizationRecommendationsSection } from "./OptimizationRecommendationsSection";
 import { WorkloadCostTable } from "./WorkloadCostTable";
@@ -60,6 +67,7 @@ export function ResultsView() {
   );
 
   const [showExample, setShowExample] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   if (!isHydrated) {
     return (
@@ -213,17 +221,47 @@ export function ResultsView() {
 
       <OptimizationHeroCards optimization={optimization} />
 
+      <OptimizationCharts optimization={optimization} />
+
       <OptimizationBreakdownSection optimization={optimization} />
 
       <OptimizationRecommendationsSection lines={optimization.lines} />
 
-      <CostSummaryCards totals={calculation.totals} />
+      <div className="rounded-lg border border-neutral-200 bg-white">
+        <button
+          type="button"
+          onClick={() => setShowDetails((prev) => !prev)}
+          aria-expanded={showDetails}
+          className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-neutral-50"
+        >
+          <div>
+            <h2 className="text-base font-semibold text-neutral-950">
+              Detailed Cost &amp; Token Calculations
+            </h2>
+            <p className="mt-0.5 text-xs text-neutral-500">
+              Expand to inspect raw request volume, input/output token
+              consumption, cost per request, and per-provider rate tables.
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-neutral-700">
+            {showDetails ? "Hide details" : "Show details"}
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-200 ${
+                showDetails ? "rotate-180" : ""
+              }`}
+            />
+          </span>
+        </button>
 
-      <CostBreakdownCharts pricedLines={pricedLines} />
-
-      <WorkloadCostTable lines={calculation.lines} />
-
-      <ModelCostTable pricedLines={pricedLines} />
+        {showDetails && (
+          <div className="space-y-6 border-t border-neutral-200 p-5">
+            <CostSummaryCards totals={calculation.totals} />
+            <CostBreakdownCharts pricedLines={pricedLines} />
+            <WorkloadCostTable lines={calculation.lines} />
+            <ModelCostTable pricedLines={pricedLines} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

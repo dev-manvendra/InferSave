@@ -44,16 +44,23 @@ const REPRESENTATIVE_TIER_BY_MODEL_ID: Record<string, QualityRequirement> = {
   "together-glm-5.3": "balanced",
   "together-kimi-k3.1-pro": "balanced",
   "groq-qwen3.8-27b": "balanced",
+  "groq-gpt-oss-120b": "balanced",
   "together-inkling-2-small": "fast_economical",
   "together-deepseek-flash-1214": "fast_economical",
 };
 
 export function inferModelQualityTier(model: ModelPricing): QualityRequirement {
+  if (model.id in REPRESENTATIVE_TIER_BY_MODEL_ID) {
+    return REPRESENTATIVE_TIER_BY_MODEL_ID[model.id];
+  }
   const role: CatalogRole = model.catalogRole;
   if (role === "flagship") return "frontier";
-  if (role === "mid_tier") return "balanced";
+  if (role === "mid_tier") {
+    // Small/flash-priced models ($0.15/$0.60) belong in fast_economical for task-level quality
+    return model.output >= 1.5 ? "balanced" : "fast_economical";
+  }
   if (role === "smallest") return "fast_economical";
-  return REPRESENTATIVE_TIER_BY_MODEL_ID[model.id] ?? "balanced";
+  return "balanced";
 }
 
 function getTaskSuitabilityScore(
@@ -240,6 +247,8 @@ export function recommendModelAlternativesForLine(
   for (const provider of catalog) {
     for (const model of provider.models) {
       if (model.id === currentPricing.id) continue;
+      // Exclude preview models from automated production recommendations
+      if (model.status !== "active") continue;
 
       const candidateTier = inferModelQualityTier(model);
       if (QUALITY_RANK[candidateTier] < requiredRank) {

@@ -71,11 +71,11 @@ test("balanced quality requirement includes mid_tier and frontier but excludes s
 });
 
 test("returns already_optimal when no cheaper model meets the quality requirement", () => {
-  // GPT-OSS 120B (Groq-hosted) ($0.33/$0.71) is the lowest-cost flagship in the catalog
+  // Mistral Large 4 ($0.70/$2.10) is the lowest-cost active frontier model in the catalog
   const result = recommendModelAlternativesForLine(
     makeLine({
       provider: "open_weight",
-      model: "openai/gpt-oss-120b",
+      model: "mistral-large-4",
       qualityRequirement: "frontier",
       taskType: "code_generation",
     })
