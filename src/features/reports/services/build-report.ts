@@ -1,31 +1,107 @@
-import { calculateWorkloadCosts } from "../../cost-engine/costService.ts";
+import type { WorkloadCostCalculationResult } from "../../cost-engine/types.ts";
 import {
   MODEL_CATALOG,
   type ProviderCatalog,
 } from "../../model-catalog/data/modelCatalog.ts";
 import type { WorkloadLineItem } from "../../workload/types.ts";
-import { calculateWorkloadOptimizations } from "../../../optimization/engine/savings-calculator.ts";
+import type { WorkloadOptimizationSummary } from "../../../optimization/types/optimization.ts";
 import { costOptimizationReportSchema } from "../schemas/report-schema.ts";
-import type { CostOptimizationReport } from "../types/report.ts";
+import type {
+  CostOptimizationReport,
+  ReportPricingReference,
+} from "../types/report.ts";
 
-export interface BuildReportOptions {
+export interface BuildReportInput {
   reportId: string;
   createdAt?: string;
+  lines: WorkloadLineItem[];
+  costResult: WorkloadCostCalculationResult;
+  optimization: WorkloadOptimizationSummary;
   catalog?: ProviderCatalog[];
 }
 
+function findProviderSourceUrl(
+  providerId: string,
+  catalog: ProviderCatalog[]
+): string {
+  const found = catalog.find((p) => p.id === providerId);
+  return found?.sourceUrl ?? "https://infersafe.app/catalog";
+}
+
+function collectPricingReferences(
+  costResult: WorkloadCostCalculationResult,
+  optimization: WorkloadOptimizationSummary,
+  catalog: ProviderCatalog[]
+): ReportPricingReference[] {
+  const refs = new Map<string, ReportPricingReference>();
+
+  for (const line of costResult.lines) {
+    if (line.status !== "calculated") continue;
+    const { providerId, providerName, pricing } = line.matchedModel;
+    if (!refs.has(pricing.id)) {
+      refs.set(pricing.id, {
+        providerId,
+        providerName,
+        modelId: pricing.id,
+        displayName: pricing.displayName,
+        inputPricePer1M: pricing.input,
+        outputPricePer1M: pricing.output,
+        cachedInputPricePer1M: pricing.cachedInput,
+        batchInputPricePer1M: pricing.batchInput,
+        batchOutputPricePer1M: pricing.batchOutput,
+        sourceUrl: findProviderSourceUrl(providerId, catalog),
+      });
+    }
+  }
+
+  for (const lineSummary of optimization.lines) {
+    const topAlt = lineSummary.modelRecommendations.alternatives[0];
+    if (!topAlt) continue;
+    const rec = topAlt.recommendedModel;
+    if (refs.has(rec.modelId)) continue;
+
+    const provider = catalog.find((p) => p.id === rec.providerId);
+    const model = provider?.models.find((m) => m.id === rec.modelId);
+    refs.set(rec.modelId, {
+      providerId: rec.providerId,
+      providerName: rec.providerName,
+      modelId: rec.modelId,
+      displayName: rec.displayName,
+      inputPricePer1M: rec.inputPricePer1M,
+      outputPricePer1M: rec.outputPricePer1M,
+      cachedInputPricePer1M: model?.cachedInput ?? null,
+      batchInputPricePer1M: model?.batchInput ?? null,
+      batchOutputPricePer1M: model?.batchOutput ?? null,
+      sourceUrl: provider?.sourceUrl ?? "https://infersafe.app/catalog",
+    });
+  }
+
+  return Array.from(refs.values());
+}
+
+/**
+ * Assembles and validates a single privacy-safe CostOptimizationReport
+ * directly from precomputed Day 3 (costResult) and Day 4 (optimization) outputs.
+ * Never recalculates costs or optimizations internally.
+ */
 export function buildCostOptimizationReport(
-  lines: WorkloadLineItem[],
-  options: BuildReportOptions
+  input: BuildReportInput
 ): CostOptimizationReport {
-  const catalog = options.catalog ?? MODEL_CATALOG;
-  const createdAt = options.createdAt ?? new Date().toISOString();
+  const {
+    reportId,
+    createdAt = new Date().toISOString(),
+    lines,
+    costResult,
+    optimization,
+    catalog = MODEL_CATALOG,
+  } = input;
 
-  const costResult = calculateWorkloadCosts(lines, catalog);
-  const optimization = calculateWorkloadOptimizations(lines, catalog);
+  const costLineById = new Map(
+    costResult.lines.map((costLine) => [costLine.lineId, costLine])
+  );
 
-  const workload = lines.map((line, index) => {
-    const costLine = costResult.lines[index];
+  const workload = lines.map((line) => {
+    const costLine = costLineById.get(line.id);
     const matched =
       costLine && costLine.status === "calculated"
         ? costLine.matchedModel
@@ -41,11 +117,13 @@ export function buildCostOptimizationReport(
       taskType: line.taskType,
       qualityRequirement: line.qualityRequirement,
       monthlyRequests: line.monthlyRequests ?? 0,
+      repeatedPrefixPct: line.repeatedPrefixPct ?? 0,
+      batchEligiblePct: line.batchEligiblePct ?? 0,
     };
   });
 
-  const usageByLine = lines.map((line, index) => {
-    const costLine = costResult.lines[index];
+  const usageByLine = lines.map((line) => {
+    const costLine = costLineById.get(line.id);
     const calculated =
       costLine && costLine.status === "calculated" ? costLine : null;
 
@@ -59,8 +137,8 @@ export function buildCostOptimizationReport(
     };
   });
 
-  const baselineByLine = lines.map((line, index) => {
-    const costLine = costResult.lines[index];
+  const baselineByLine = lines.map((line) => {
+    const costLine = costLineById.get(line.id);
     const calculated =
       costLine && costLine.status === "calculated" ? costLine : null;
 
@@ -123,11 +201,21 @@ export function buildCostOptimizationReport(
     },
   }));
 
+  const routingAssumptions = Array.from(
+    new Set(
+      optimization.lines.flatMap((lineSummary) => lineSummary.routing.assumptions)
+    )
+  );
+
+  const committedCapacityCaveat =
+    optimization.lines[0]?.capacity.commitmentCaveat ??
+    "Assumed committed-capacity discounts are not guaranteed and depend on provider contract terms.";
+
   const report: CostOptimizationReport = {
     metadata: {
-      reportId: options.reportId,
+      reportId,
       createdAt,
-      pricingDataVersion: optimization.catalogVerifiedAt,
+      pricingDataVersion: costResult.catalogVerifiedAt,
     },
     workload,
     usage: {
@@ -171,6 +259,20 @@ export function buildCostOptimizationReport(
       savingsPct: optimization.totalSavingsPct,
       highSavingsEligible: optimization.highSavingsEligible,
     },
+    assumptions: {
+      optimizationOrder: optimization.documentedOrder,
+      routingAssumptions,
+      committedCapacityCaveat,
+      notes: [
+        `All calculations use deterministic pricing verified at ${costResult.catalogVerifiedAt}.`,
+        "Private lead details and raw intake descriptions are excluded from shareable reports.",
+      ],
+    },
+    pricingReferences: collectPricingReferences(
+      costResult,
+      optimization,
+      catalog
+    ),
   };
 
   return costOptimizationReportSchema.parse(report);

@@ -20,6 +20,8 @@ export interface ReportWorkloadEntry {
   taskType: TaskType;
   qualityRequirement: QualityRequirement;
   monthlyRequests: number;
+  repeatedPrefixPct: number;
+  batchEligiblePct: number;
 }
 
 export interface ReportUsageEntry {
@@ -133,6 +135,26 @@ export interface ReportFinalResultSection {
   highSavingsEligible: boolean;
 }
 
+export interface ReportPricingReference {
+  providerId: string;
+  providerName: string;
+  modelId: string;
+  displayName: string;
+  inputPricePer1M: number;
+  outputPricePer1M: number;
+  cachedInputPricePer1M: number | null;
+  batchInputPricePer1M: number | null;
+  batchOutputPricePer1M: number | null;
+  sourceUrl: string;
+}
+
+export interface ReportAssumptionsSection {
+  optimizationOrder: string[];
+  routingAssumptions: string[];
+  committedCapacityCaveat: string;
+  notes: string[];
+}
+
 export interface CostOptimizationReport {
   metadata: ReportMetadata;
   workload: ReportWorkloadEntry[];
@@ -141,4 +163,6 @@ export interface CostOptimizationReport {
   optimization: ReportOptimizationSection;
   savings: ReportSavingsSection;
   finalResult: ReportFinalResultSection;
+  assumptions: ReportAssumptionsSection;
+  pricingReferences: ReportPricingReference[];
 }

@@ -1,9 +1,10 @@
 export {
   buildCostOptimizationReport,
-  type BuildReportOptions,
+  type BuildReportInput,
 } from "./services/build-report.ts";
 export {
   costOptimizationReportSchema,
+  reportAssumptionsSectionSchema,
   reportBaselineLineCostSchema,
   reportBaselineSectionSchema,
   reportFinalResultSectionSchema,
@@ -11,6 +12,7 @@ export {
   reportMetadataSchema,
   reportModelRecommendationSummarySchema,
   reportOptimizationSectionSchema,
+  reportPricingReferenceSchema,
   reportSavingsSectionSchema,
   reportStrategySummarySchema,
   reportUsageEntrySchema,
@@ -19,6 +21,7 @@ export {
 } from "./schemas/report-schema.ts";
 export type {
   CostOptimizationReport,
+  ReportAssumptionsSection,
   ReportBaselineLineCost,
   ReportBaselineSection,
   ReportFinalResultSection,
@@ -26,6 +29,7 @@ export type {
   ReportMetadata,
   ReportModelRecommendationSummary,
   ReportOptimizationSection,
+  ReportPricingReference,
   ReportSavingsSection,
   ReportStrategySummary,
   ReportUsageEntry,

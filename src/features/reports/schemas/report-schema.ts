@@ -24,6 +24,8 @@ export const reportWorkloadEntrySchema = z.object({
   ]),
   qualityRequirement: z.enum(["frontier", "balanced", "fast_economical"]),
   monthlyRequests: z.number().int().nonnegative(),
+  repeatedPrefixPct: z.number().min(0).max(100),
+  batchEligiblePct: z.number().min(0).max(100),
 });
 
 export const reportUsageEntrySchema = z.object({
@@ -138,12 +140,36 @@ export const reportFinalResultSectionSchema = z.object({
   highSavingsEligible: z.boolean(),
 });
 
-export const costOptimizationReportSchema = z.object({
-  metadata: reportMetadataSchema,
-  workload: z.array(reportWorkloadEntrySchema).min(1),
-  usage: reportUsageSectionSchema,
-  baseline: reportBaselineSectionSchema,
-  optimization: reportOptimizationSectionSchema,
-  savings: reportSavingsSectionSchema,
-  finalResult: reportFinalResultSectionSchema,
+export const reportPricingReferenceSchema = z.object({
+  providerId: z.string().min(1),
+  providerName: z.string().min(1),
+  modelId: z.string().min(1),
+  displayName: z.string().min(1),
+  inputPricePer1M: z.number().nonnegative(),
+  outputPricePer1M: z.number().nonnegative(),
+  cachedInputPricePer1M: z.number().nonnegative().nullable(),
+  batchInputPricePer1M: z.number().nonnegative().nullable(),
+  batchOutputPricePer1M: z.number().nonnegative().nullable(),
+  sourceUrl: z.string().min(1),
 });
+
+export const reportAssumptionsSectionSchema = z.object({
+  optimizationOrder: z.array(z.string().min(1)).min(1),
+  routingAssumptions: z.array(z.string().min(1)),
+  committedCapacityCaveat: z.string().min(1),
+  notes: z.array(z.string().min(1)),
+});
+
+export const costOptimizationReportSchema = z
+  .object({
+    metadata: reportMetadataSchema,
+    workload: z.array(reportWorkloadEntrySchema).min(1),
+    usage: reportUsageSectionSchema,
+    baseline: reportBaselineSectionSchema,
+    optimization: reportOptimizationSectionSchema,
+    savings: reportSavingsSectionSchema,
+    finalResult: reportFinalResultSectionSchema,
+    assumptions: reportAssumptionsSectionSchema,
+    pricingReferences: z.array(reportPricingReferenceSchema),
+  })
+  .strict();
