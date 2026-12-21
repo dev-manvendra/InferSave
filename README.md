@@ -15,7 +15,7 @@ InferSafe is a free web app for estimating LLM workload costs and potential opti
 
 ## Live Application
 
-Not deployed yet.
+(https://infer-save-git-main-dev-manvendras-projects.vercel.app/analyze)
 
 ## Screenshots
 
