@@ -1,0 +1,95 @@
+import { NextResponse } from "next/server";
+import { z, ZodError } from "zod";
+import { costOptimizationReportSchema } from "@/features/reports/schemas/report-schema";
+import { saveReport } from "@/features/reports/services/save-report";
+
+const saveReportRequestSchema = z.object({
+  submissionId: z
+    .string({ error: "Submission ID is required." })
+    .trim()
+    .min(1, "Submission ID must not be empty.")
+    .max(128, "Submission ID is too long."),
+  report: costOptimizationReportSchema,
+});
+
+export async function POST(request: Request) {
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json(
+      {
+        error: "Request body must be valid JSON.",
+        code: "INVALID_JSON",
+      },
+      { status: 400 }
+    );
+  }
+
+  const parsed = saveReportRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "Invalid report payload.",
+        code: "VALIDATION_ERROR",
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const fallbackBaseUrl = new URL(request.url).origin;
+    const saved = await saveReport({
+      reportInput: parsed.data.report,
+      submissionId: parsed.data.submissionId,
+      fallbackBaseUrl,
+    });
+
+    return NextResponse.json(
+      {
+        id: saved.id,
+        publicId: saved.publicId,
+        publicUrl: saved.publicUrl,
+        alreadyExisted: saved.alreadyExisted,
+      },
+      { status: saved.alreadyExisted ? 200 : 201 }
+    );
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json(
+        {
+          error: "Report failed schema validation.",
+          code: "VALIDATION_ERROR",
+        },
+        { status: 400 }
+      );
+    }
+
+    const message =
+      error instanceof Error ? error.message : "Unable to save report.";
+
+    if (message.includes("Missing Supabase environment variables")) {
+      return NextResponse.json(
+        {
+          error: "Report storage is currently unavailable.",
+          code: "STORAGE_UNAVAILABLE",
+        },
+        { status: 503 }
+      );
+    }
+
+    console.error("[/api/reports] Failed to save report:", error);
+
+    return NextResponse.json(
+      {
+        error: "Unable to save report. Please try again.",
+        code: "SAVE_FAILED",
+      },
+      { status: 500 }
+    );
+  }
+}

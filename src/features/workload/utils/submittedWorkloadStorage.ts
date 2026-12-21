@@ -3,6 +3,7 @@ import type { WorkloadLineItem } from "../types";
 const SUBMITTED_STORAGE_KEY = "infersafe:submitted-workload:v1";
 
 export interface SubmittedWorkloadRecord {
+  submissionId: string;
   submittedAt: string;
   lines: WorkloadLineItem[];
 }
@@ -63,12 +64,18 @@ export const EXAMPLE_WORKLOAD_LINES: WorkloadLineItem[] = [
 
 export function saveSubmittedWorkload(lines: WorkloadLineItem[]): void {
   if (typeof window === "undefined") return;
+
   const record: SubmittedWorkloadRecord = {
+    submissionId: crypto.randomUUID(),
     submittedAt: new Date().toISOString(),
     lines,
   };
+
   try {
-    window.localStorage.setItem(SUBMITTED_STORAGE_KEY, JSON.stringify(record));
+    window.localStorage.setItem(
+      SUBMITTED_STORAGE_KEY,
+      JSON.stringify(record)
+    );
   } catch {
     // Ignore storage quota/availability errors.
   }
@@ -76,18 +83,42 @@ export function saveSubmittedWorkload(lines: WorkloadLineItem[]): void {
 
 export function loadSubmittedWorkload(): SubmittedWorkloadRecord | null {
   if (typeof window === "undefined") return null;
+
   try {
     const raw = window.localStorage.getItem(SUBMITTED_STORAGE_KEY);
     if (!raw) return null;
+
     const parsed: unknown = JSON.parse(raw);
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      !Array.isArray((parsed as Partial<SubmittedWorkloadRecord>).lines)
-    ) {
+
+    if (!parsed || typeof parsed !== "object") {
       return null;
     }
-    return parsed as SubmittedWorkloadRecord;
+
+    const existing = parsed as Partial<SubmittedWorkloadRecord>;
+
+    if (!Array.isArray(existing.lines)) {
+      return null;
+    }
+
+    const record: SubmittedWorkloadRecord = {
+      submissionId:
+        typeof existing.submissionId === "string"
+          ? existing.submissionId
+          : crypto.randomUUID(),
+      submittedAt:
+        typeof existing.submittedAt === "string"
+          ? existing.submittedAt
+          : new Date().toISOString(),
+      lines: existing.lines,
+    };
+
+    // Migrate older records that don't have a submission ID.
+    window.localStorage.setItem(
+      SUBMITTED_STORAGE_KEY,
+      JSON.stringify(record)
+    );
+
+    return record;
   } catch {
     return null;
   }
