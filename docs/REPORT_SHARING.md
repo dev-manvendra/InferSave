@@ -13,3 +13,11 @@ For external preview checks, deploy the application and use a publicly
 accessible report URL with the platform's sharing debugger (for example,
 Meta's Sharing Debugger or LinkedIn Post Inspector). These tools cannot fetch
 localhost or private deployment URLs.
+
+## High-savings call offer
+
+Reports with at least $1,000 in projected monthly savings show a Meterline
+booking CTA on the results dashboard and public report. The CTA remains hidden
+until `NEXT_PUBLIC_BOOKING_URL` is set to a public HTTP(S) scheduling URL.
+Because this is a `NEXT_PUBLIC_` variable, set it in the environment used for
+the Next.js build and rebuild after changing it.

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { formatUsd } from "@/features/cost-engine/currency";
 import type { WorkloadOptimizationSummary } from "@/optimization/types/optimization";
+import { SavingsConsultationCta } from "@/components/reports/SavingsConsultationCta";
 
 export interface OptimizationHeroCardsProps {
   optimization: WorkloadOptimizationSummary;
@@ -85,6 +86,10 @@ export function OptimizationHeroCards({
           </p>
         </Card>
       </div>
+
+      <SavingsConsultationCta
+        monthlySavings={optimization.totalMonthlySavings}
+      />
 
       {hasSavings && optimization.totalSavingsPct >= 65 && (
         <Card

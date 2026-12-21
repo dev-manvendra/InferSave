@@ -10,6 +10,7 @@ import {
 } from "@/features/cost-engine/currency";
 import { LeadCaptureForm } from "@/components/reports/LeadCaptureForm";
 import { ReportShareActions } from "@/components/reports/ReportShareActions";
+import { SavingsConsultationCta } from "@/components/reports/SavingsConsultationCta";
 import type {
   CostOptimizationReport,
   ReportIndividualSaving,
@@ -180,6 +181,12 @@ export function PublicReportView({
           </p>
         </Card>
       </section>
+
+      <SavingsConsultationCta
+        monthlySavings={report.finalResult.monthlySavings}
+      />
+
+      <LeadCaptureForm reportPublicId={publicId} />
 
       <Card padding="lg" className="space-y-4">
         <SectionHeading
@@ -558,17 +565,27 @@ export function PublicReportView({
         </div>
       </details>
 
-      <LeadCaptureForm reportPublicId={publicId} />
-
       <Card padding="lg" className="space-y-3">
         <h2 className="text-lg font-bold text-neutral-950">
           Share this report
         </h2>
+        <p className="text-sm text-neutral-600">
+          The savings preview appears on LinkedIn, X, and other platforms when
+          you share this link; it is not shown inline in the report.
+        </p>
         <ReportShareActions
           url={`/report/${publicId}`}
           title="LLM cost optimization report"
           text="See this LLM workload analysis and potential savings."
         />
+        <a
+          href={`/report/${publicId}/opengraph-image`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block text-xs font-medium text-emerald-700 hover:underline"
+        >
+          Preview social card
+        </a>
       </Card>
 
       <Card

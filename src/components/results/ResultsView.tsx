@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { LeadCaptureForm } from "@/components/reports/LeadCaptureForm";
 import { ReportShareActions } from "@/components/reports/ReportShareActions";
 
 import { calculateWorkloadCosts } from "@/features/cost-engine/costService";
@@ -94,6 +95,7 @@ export function ResultsView() {
   // Save and share report states
   const [isSavingReport, setIsSavingReport] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [sharePublicId, setSharePublicId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   if (!isHydrated) {
@@ -217,6 +219,7 @@ export function ResultsView() {
     setIsSavingReport(true);
     setSaveError(null);
     setShareUrl(null);
+    setSharePublicId(null);
 
     try {
       const response = await fetch("/api/reports", {
@@ -244,7 +247,14 @@ export function ResultsView() {
         );
       }
 
+      if (!data.publicId) {
+        throw new Error(
+          "The server did not return a public report ID."
+        );
+      }
+
       setShareUrl(data.publicUrl);
+      setSharePublicId(data.publicId);
     } catch (error) {
       setSaveError(
         error instanceof Error
@@ -367,7 +377,8 @@ export function ResultsView() {
           </h3>
 
           <p className="mt-1 text-sm text-neutral-600">
-            Your public report link is ready to share.
+            Your public report link is ready to share. Its savings preview
+            appears on social platforms when you share the link.
           </p>
 
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -400,8 +411,22 @@ export function ResultsView() {
               title="LLM cost optimization report"
               text="See this LLM workload analysis and potential savings."
             />
+            {sharePublicId && (
+              <a
+                href={`/report/${sharePublicId}/opengraph-image`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-block text-xs font-medium text-emerald-700 hover:underline"
+              >
+                Preview social card
+              </a>
+            )}
           </div>
         </div>
+      )}
+
+      {sharePublicId && (
+        <LeadCaptureForm reportPublicId={sharePublicId} />
       )}
 
       {/* Save error */}
