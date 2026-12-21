@@ -6,11 +6,51 @@ InferSafe is a free web app for estimating LLM workload costs and potential opti
 
 ## Demo Video
 
-Not published yet.
+<video controls width="100%">
+  <source src="videos/Screen%20Recording%202026-12-21%20211203.mp4" type="video/mp4">
+  Your browser does not support embedded video. Use the link below to open the recording.
+</video>
+
+[Open or download the demo video](<videos/Screen Recording 2026-12-21 211203.mp4>)
 
 ## Live Application
 
 Not deployed yet.
+
+## Screenshots
+
+<details>
+<summary>View application screenshots</summary>
+
+### Landing page
+
+![InferSafe landing page](<docs/Screenshot 2026-12-21 210538.png>)
+
+### Plain-English workload intake
+
+![Plain-English workload intake](<docs/Screenshot 2026-12-21 210631.png>)
+
+### Manual workload entry
+
+![Manual workload entry](<docs/Screenshot 2026-12-21 210642.png>)
+
+### Results dashboard and consultation offer
+
+![Results dashboard and consultation offer](<docs/Screenshot 2026-12-21 210732.png>)
+
+### Model recommendations
+
+![Model recommendations and trade-offs](<docs/Screenshot 2026-12-21 210755.png>)
+
+### Optimization breakdown
+
+![Optimization breakdown and calculation order](<docs/Screenshot 2026-12-21 210813.png>)
+
+### Detailed cost and token calculations
+
+![Detailed cost and token calculations](<docs/Screenshot 2026-12-21 210829.png>)
+
+</details>
 
 ## Features
 
