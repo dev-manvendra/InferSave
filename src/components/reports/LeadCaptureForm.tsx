@@ -44,15 +44,20 @@ export function LeadCaptureForm({ reportPublicId }: { reportPublicId: string }) 
           emailReportRequested: formData.get("emailReportRequested") === "on",
         }),
       });
-      const result = await response.json();
+      const result = (await response.json().catch(() => null)) as
+        | { error?: string; reportEmailSent?: boolean }
+        | null;
 
       if (!response.ok) {
-        throw new Error(result.error || "Unable to save your details.");
+        throw new Error(
+          result?.error ??
+            `Unable to submit your details (HTTP ${response.status}). Please try again later.`
+        );
       }
 
       setIsSaved(true);
       setSuccessMessage(
-        result.reportEmailSent
+        result?.reportEmailSent
           ? "Your details were saved and the report link was emailed to you."
           : "Your details and preferences have been saved."
       );

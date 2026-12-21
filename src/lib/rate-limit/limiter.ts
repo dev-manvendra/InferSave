@@ -2,7 +2,10 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { ipAddress } from "@vercel/functions";
 import { Ratelimit } from "@upstash/ratelimit";
-import { getUpstashRedis } from "@/lib/security/upstash-redis";
+import {
+  getUpstashRedis,
+  UpstashConfigurationError,
+} from "@/lib/security/upstash-redis";
 
 export type RateLimitScope = "intake" | "leads";
 
@@ -25,9 +28,21 @@ const policies: Record<RateLimitScope, RateLimitPolicy> = {
 const limiters = new Map<RateLimitScope, Ratelimit>();
 
 export class RateLimitServiceUnavailableError extends Error {
-  constructor(message = "IP rate limiting is unavailable.") {
+  readonly code:
+    | "RATE_LIMITING_NOT_CONFIGURED"
+    | "RATE_LIMITING_UNAVAILABLE"
+    | "TRUSTED_IP_UNAVAILABLE";
+
+  constructor(
+    code:
+      | "RATE_LIMITING_NOT_CONFIGURED"
+      | "RATE_LIMITING_UNAVAILABLE"
+      | "TRUSTED_IP_UNAVAILABLE",
+    message: string
+  ) {
     super(message);
     this.name = "RateLimitServiceUnavailableError";
+    this.code = code;
   }
 }
 
@@ -38,6 +53,7 @@ function getTrustedClientIp(request: Request): string {
       return ip;
     }
     throw new RateLimitServiceUnavailableError(
+      "TRUSTED_IP_UNAVAILABLE",
       "The trusted Vercel client IP is unavailable."
     );
   }
@@ -47,6 +63,7 @@ function getTrustedClientIp(request: Request): string {
   }
 
   throw new RateLimitServiceUnavailableError(
+    "TRUSTED_IP_UNAVAILABLE",
     "Configure trusted client-IP extraction for this hosting platform."
   );
 }
@@ -89,6 +106,15 @@ export async function checkIpRateLimit(
     if (error instanceof RateLimitServiceUnavailableError) {
       throw error;
     }
-    throw new RateLimitServiceUnavailableError();
+    if (error instanceof UpstashConfigurationError) {
+      throw new RateLimitServiceUnavailableError(
+        "RATE_LIMITING_NOT_CONFIGURED",
+        "Configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN."
+      );
+    }
+    throw new RateLimitServiceUnavailableError(
+      "RATE_LIMITING_UNAVAILABLE",
+      "Upstash rate limiting could not be reached."
+    );
   }
 }

@@ -59,14 +59,25 @@ export async function POST(request: Request) {
     allowance = await checkIpRateLimit(request, "leads");
   } catch (error) {
     if (error instanceof RateLimitServiceUnavailableError) {
-      console.error("[/api/leads] IP rate limiting unavailable:", error);
+      if (error.code === "RATE_LIMITING_NOT_CONFIGURED") {
+        console.error("[/api/leads] Upstash rate limiting is not configured.");
+      } else {
+        console.error("[/api/leads] IP rate limiting unavailable:", error);
+      }
     } else {
       console.error("[/api/leads] Unexpected rate limiting failure:", error);
     }
     return NextResponse.json(
       {
-        error: "Lead submission is temporarily unavailable. Please try again later.",
-        code: "RATE_LIMITING_UNAVAILABLE",
+        error:
+          error instanceof RateLimitServiceUnavailableError &&
+          error.code === "RATE_LIMITING_NOT_CONFIGURED"
+            ? "Lead submission is disabled until Upstash Redis is configured. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, then restart the server."
+            : "Lead submission is temporarily unavailable. Please try again later.",
+        code:
+          error instanceof RateLimitServiceUnavailableError
+            ? error.code
+            : "RATE_LIMITING_UNAVAILABLE",
       },
       { status: 503 }
     );
