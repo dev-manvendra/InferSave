@@ -1,9 +1,10 @@
 import type { ZodType } from "zod";
+import { MAX_WORKLOAD_DESCRIPTION_LENGTH } from "@/features/workload/constants";
 
 const DEFAULT_GEMINI_API_BASE =
   "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-export const MAX_INPUT_LENGTH = 8_000;
+export const MAX_INPUT_LENGTH = MAX_WORKLOAD_DESCRIPTION_LENGTH;
 export const DEFAULT_TIMEOUT_MS = 15_000;
 export const MAX_TIMEOUT_MS = 30_000;
 
@@ -20,12 +21,19 @@ export type LLMErrorCode =
 export class LLMClientError extends Error {
   readonly code: LLMErrorCode;
   readonly statusCode: number;
+  readonly usage?: GenerateTextResult["usage"];
 
-  constructor(message: string, code: LLMErrorCode, statusCode = 500) {
+  constructor(
+    message: string,
+    code: LLMErrorCode,
+    statusCode = 500,
+    usage?: GenerateTextResult["usage"]
+  ) {
     super(message);
     this.name = "LLMClientError";
     this.code = code;
     this.statusCode = statusCode;
+    this.usage = usage;
   }
 }
 
@@ -209,7 +217,14 @@ export async function generateText(
         throw new LLMClientError(
           "LLM API returned an empty response.",
           "EMPTY_RESPONSE",
-          502
+          502,
+          payload?.usage
+            ? {
+                promptTokens: payload.usage.prompt_tokens,
+                candidatesTokens: payload.usage.completion_tokens,
+                totalTokens: payload.usage.total_tokens,
+              }
+            : undefined
         );
       }
 
@@ -291,7 +306,14 @@ export async function generateText(
       throw new LLMClientError(
         "Gemini API returned an empty response.",
         "EMPTY_RESPONSE",
-        502
+        502,
+        payload?.usageMetadata
+          ? {
+              promptTokens: payload.usageMetadata.promptTokenCount,
+              candidatesTokens: payload.usageMetadata.candidatesTokenCount,
+              totalTokens: payload.usageMetadata.totalTokenCount,
+            }
+          : undefined
       );
     }
 
@@ -354,7 +376,8 @@ export async function generateJson<T>(
     throw new LLMClientError(
       "Model response was not valid JSON.",
       "INVALID_RESPONSE",
-      502
+      502,
+      result.usage
     );
   }
 
@@ -364,7 +387,8 @@ export async function generateJson<T>(
       throw new LLMClientError(
         "Model JSON response failed schema validation.",
         "INVALID_RESPONSE",
-        502
+        502,
+        result.usage
       );
     }
     return {

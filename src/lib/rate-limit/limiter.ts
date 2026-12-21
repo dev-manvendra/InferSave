@@ -1,116 +1,94 @@
-export type AllowanceRejectionReason = "RATE_LIMITED" | "DAILY_CAP_REACHED";
+import { createHash } from "node:crypto";
+import { isIP } from "node:net";
+import { ipAddress } from "@vercel/functions";
+import { Ratelimit } from "@upstash/ratelimit";
+import { getUpstashRedis } from "@/lib/security/upstash-redis";
 
-export interface AllowanceCheckResult {
+export type RateLimitScope = "intake" | "leads";
+
+export interface RateLimitDecision {
   allowed: boolean;
-  reason?: AllowanceRejectionReason;
+  remaining: number;
   retryAfterSeconds?: number;
-  remainingRequests: number;
-  remainingBudgetUsd: number;
 }
 
-interface RateBucket {
-  timestamps: number[];
+interface RateLimitPolicy {
+  requests: number;
+  window: "1 m" | "1 h";
 }
 
-const WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_WINDOW = Number(
-  process.env.LLM_RATE_LIMIT_PER_MIN ?? 10
-);
-const DAILY_SPEND_CAP_USD = Number(
-  process.env.LLM_DAILY_SPEND_CAP_USD ?? 2.0
-);
+const policies: Record<RateLimitScope, RateLimitPolicy> = {
+  intake: { requests: 10, window: "1 m" },
+  leads: { requests: 5, window: "1 h" },
+};
 
-// Conservative per-token rates for Gemini Flash-Lite fallback accounting
-const INPUT_COST_PER_1M_USD = 0.1;
-const OUTPUT_COST_PER_1M_USD = 0.4;
-const ESTIMATED_MAX_CALL_COST_USD = 0.005;
+const limiters = new Map<RateLimitScope, Ratelimit>();
 
-const ipBuckets = new Map<string, RateBucket>();
-
-let currentDayKey = getUtcDayKey();
-let dailySpendUsd = 0;
-
-function getUtcDayKey(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function resetDailyBudgetIfNeeded(): void {
-  const today = getUtcDayKey();
-  if (today !== currentDayKey) {
-    currentDayKey = today;
-    dailySpendUsd = 0;
+export class RateLimitServiceUnavailableError extends Error {
+  constructor(message = "IP rate limiting is unavailable.") {
+    super(message);
+    this.name = "RateLimitServiceUnavailableError";
   }
 }
 
-export function getClientIdentifier(headers: Headers): string {
-  const forwardedFor = headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) return firstIp;
-  }
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  return "anonymous";
-}
-
-export function checkIntakeAllowance(clientId: string): AllowanceCheckResult {
-  resetDailyBudgetIfNeeded();
-
-  const remainingBudgetUsd = Math.max(0, DAILY_SPEND_CAP_USD - dailySpendUsd);
-  if (dailySpendUsd + ESTIMATED_MAX_CALL_COST_USD > DAILY_SPEND_CAP_USD) {
-    return {
-      allowed: false,
-      reason: "DAILY_CAP_REACHED",
-      remainingRequests: 0,
-      remainingBudgetUsd,
-    };
-  }
-
-  const now = Date.now();
-  const bucket = ipBuckets.get(clientId) ?? { timestamps: [] };
-  bucket.timestamps = bucket.timestamps.filter((ts) => now - ts < WINDOW_MS);
-
-  if (bucket.timestamps.length >= MAX_REQUESTS_PER_WINDOW) {
-    const oldest = bucket.timestamps[0] ?? now;
-    const retryAfterSeconds = Math.max(
-      1,
-      Math.ceil((WINDOW_MS - (now - oldest)) / 1000)
+function getTrustedClientIp(request: Request): string {
+  if (process.env.VERCEL === "1") {
+    const ip = ipAddress(request);
+    if (ip && isIP(ip)) {
+      return ip;
+    }
+    throw new RateLimitServiceUnavailableError(
+      "The trusted Vercel client IP is unavailable."
     );
-    ipBuckets.set(clientId, bucket);
-    return {
-      allowed: false,
-      reason: "RATE_LIMITED",
-      retryAfterSeconds,
-      remainingRequests: 0,
-      remainingBudgetUsd,
-    };
   }
 
-  bucket.timestamps.push(now);
-  ipBuckets.set(clientId, bucket);
+  if (process.env.NODE_ENV !== "production") {
+    return "local-development";
+  }
 
-  return {
-    allowed: true,
-    remainingRequests: Math.max(
-      0,
-      MAX_REQUESTS_PER_WINDOW - bucket.timestamps.length
-    ),
-    remainingBudgetUsd,
-  };
+  throw new RateLimitServiceUnavailableError(
+    "Configure trusted client-IP extraction for this hosting platform."
+  );
 }
 
-export function recordIntakeSpend(usage?: {
-  promptTokens?: number;
-  candidatesTokens?: number;
-}): number {
-  resetDailyBudgetIfNeeded();
+function getLimiter(scope: RateLimitScope): Ratelimit {
+  const existing = limiters.get(scope);
+  if (existing) {
+    return existing;
+  }
 
-  const promptCost =
-    ((usage?.promptTokens ?? 1_500) / 1_000_000) * INPUT_COST_PER_1M_USD;
-  const outputCost =
-    ((usage?.candidatesTokens ?? 600) / 1_000_000) * OUTPUT_COST_PER_1M_USD;
-  const totalCost = Math.max(0.0001, promptCost + outputCost);
+  const policy = policies[scope];
+  const limiter = new Ratelimit({
+    redis: getUpstashRedis(),
+    limiter: Ratelimit.slidingWindow(policy.requests, policy.window),
+    prefix: `meterline:rate-limit:v1:${scope}`,
+    analytics: false,
+  });
+  limiters.set(scope, limiter);
+  return limiter;
+}
 
-  dailySpendUsd += totalCost;
-  return totalCost;
+export async function checkIpRateLimit(
+  request: Request,
+  scope: RateLimitScope
+): Promise<RateLimitDecision> {
+  try {
+    const clientIp = getTrustedClientIp(request);
+    const identifier = createHash("sha256").update(clientIp).digest("hex");
+    const result = await getLimiter(scope).limit(identifier);
+    const retryAfterSeconds = result.success
+      ? undefined
+      : Math.max(1, Math.ceil((result.reset - Date.now()) / 1_000));
+
+    return {
+      allowed: result.success,
+      remaining: result.remaining,
+      retryAfterSeconds,
+    };
+  } catch (error) {
+    if (error instanceof RateLimitServiceUnavailableError) {
+      throw error;
+    }
+    throw new RateLimitServiceUnavailableError();
+  }
 }

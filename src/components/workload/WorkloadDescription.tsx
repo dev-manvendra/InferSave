@@ -2,6 +2,7 @@
 
 import { AlertCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { MAX_WORKLOAD_DESCRIPTION_LENGTH } from "@/features/workload/constants";
 
 export type ExtractionStatus = "idle" | "loading" | "error" | "success";
 
@@ -60,13 +61,14 @@ export function WorkloadDescription({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={isLoading}
-          maxLength={8000}
+          maxLength={MAX_WORKLOAD_DESCRIPTION_LENGTH}
           rows={6}
           placeholder="e.g. We process 300k support chats/month on GPT-4o with 1,500 input tokens (60% repeated system prompt) and 350 output tokens..."
           className="w-full rounded-lg border border-neutral-300 bg-white p-3.5 text-sm leading-relaxed text-neutral-900 transition-colors duration-150 placeholder:text-neutral-400 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-70"
         />
         <div className="flex justify-end text-xs text-neutral-400">
-          {value.length.toLocaleString()} / 8,000 characters
+          {value.length.toLocaleString()} /{" "}
+          {MAX_WORKLOAD_DESCRIPTION_LENGTH.toLocaleString()} characters
         </div>
       </div>
 

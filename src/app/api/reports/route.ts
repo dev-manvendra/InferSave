@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 import { costOptimizationReportSchema } from "@/features/reports/schemas/report-schema";
 import { saveReport } from "@/features/reports/services/save-report";
+import {
+  InvalidJsonBodyError,
+  readJsonBody,
+  RequestBodyTooLargeError,
+} from "@/lib/security/request-body";
+
+const MAX_REPORT_BODY_BYTES = 256 * 1_024;
 
 const saveReportRequestSchema = z.object({
   submissionId: z
@@ -15,11 +22,24 @@ const saveReportRequestSchema = z.object({
 export async function POST(request: Request) {
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
+    rawBody = await readJsonBody(request, MAX_REPORT_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return NextResponse.json(
+        {
+          error: "Request body must be 256 KB or smaller.",
+          code: "REQUEST_TOO_LARGE",
+        },
+        { status: 413 }
+      );
+    }
+
     return NextResponse.json(
       {
-        error: "Request body must be valid JSON.",
+        error:
+          error instanceof InvalidJsonBodyError
+            ? error.message
+            : "Request body could not be read.",
         code: "INVALID_JSON",
       },
       { status: 400 }

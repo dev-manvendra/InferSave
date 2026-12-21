@@ -8,6 +8,17 @@ import {
 } from "@/features/leads/services/send-report-email";
 import { costOptimizationReportSchema } from "@/features/reports/schemas/report-schema";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  checkIpRateLimit,
+  RateLimitServiceUnavailableError,
+} from "@/lib/rate-limit/limiter";
+import {
+  InvalidJsonBodyError,
+  readJsonBody,
+  RequestBodyTooLargeError,
+} from "@/lib/security/request-body";
+
+const MAX_LEAD_BODY_BYTES = 4 * 1_024;
 
 const leadRequestSchema = z.object({
   email: z
@@ -43,12 +54,58 @@ function getReportUrl(request: Request, reportPublicId: string): string {
 }
 
 export async function POST(request: Request) {
+  let allowance;
+  try {
+    allowance = await checkIpRateLimit(request, "leads");
+  } catch (error) {
+    if (error instanceof RateLimitServiceUnavailableError) {
+      console.error("[/api/leads] IP rate limiting unavailable:", error);
+    } else {
+      console.error("[/api/leads] Unexpected rate limiting failure:", error);
+    }
+    return NextResponse.json(
+      {
+        error: "Lead submission is temporarily unavailable. Please try again later.",
+        code: "RATE_LIMITING_UNAVAILABLE",
+      },
+      { status: 503 }
+    );
+  }
+
+  if (!allowance.allowed) {
+    const retryAfterSeconds = allowance.retryAfterSeconds ?? 3_600;
+    return NextResponse.json(
+      {
+        error: `Too many submissions. Try again in ${retryAfterSeconds} seconds.`,
+        code: "RATE_LIMITED",
+        retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(retryAfterSeconds) },
+      }
+    );
+  }
+
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
+    rawBody = await readJsonBody(request, MAX_LEAD_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return NextResponse.json(
+        { error: "Request body must be 4 KB or smaller.", code: "REQUEST_TOO_LARGE" },
+        { status: 413 }
+      );
+    }
+
     return NextResponse.json(
-      { error: "Request body must be valid JSON.", code: "INVALID_JSON" },
+      {
+        error:
+          error instanceof InvalidJsonBodyError
+            ? error.message
+            : "Request body could not be read.",
+        code: "INVALID_JSON",
+      },
       { status: 400 }
     );
   }

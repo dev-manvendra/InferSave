@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useWorkloadDraft } from "@/features/workload/hooks/useWorkloadDraft";
+import { MAX_WORKLOAD_LINE_COUNT } from "@/features/workload/constants";
 import {
   validateWorkloadDraft,
   type LineFieldErrors,
@@ -381,7 +382,8 @@ export function WorkloadForm() {
                     : "Manual Workload Lines"}
                 </h2>
                 <p className="text-xs text-neutral-500">
-                  Your draft is saved automatically in this browser.
+                  Your draft is saved automatically in this browser. Up to{" "}
+                  {MAX_WORKLOAD_LINE_COUNT} lines are supported.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -414,7 +416,11 @@ export function WorkloadForm() {
                   to describe your usage in plain English.
                 </p>
                 <div className="mt-5 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                  <Button type="button" onClick={addLine}>
+                  <Button
+                    type="button"
+                    onClick={addLine}
+                    disabled={draft.lines.length >= MAX_WORKLOAD_LINE_COUNT}
+                  >
                     <Plus className="h-4 w-4" />
                     Add workload line
                   </Button>
@@ -477,6 +483,7 @@ export function WorkloadForm() {
                 type="button"
                 variant="outline"
                 className="w-full sm:w-auto"
+                disabled={draft.lines.length >= MAX_WORKLOAD_LINE_COUNT}
                 onClick={() => {
                   setIsConfirmed(false);
                   addLine();

@@ -7,6 +7,9 @@ from creating duplicate records.
 
 Copy `.env.example` to `.env.local` for local development, then configure:
 
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: Upstash Redis REST
+  credentials used for persistent per-IP lead/intake limits and the atomic
+  daily AI spend budget. Keep the token server-side.
 - `RESEND_API_KEY`: Resend API key. Keep it server-side; do not use a
   `NEXT_PUBLIC_` prefix.
 - `EMAIL_FROM`: Sender address verified with Resend.
@@ -27,3 +30,6 @@ persisted after successful delivery so later submissions do not send another
 email. Delivery successes, failures, and duplicate skips are logged without
 logging recipient addresses or provider credentials. If delivery fails, the
 lead remains stored and the form reports a retryable error.
+
+See [ABUSE_PROTECTION.md](./ABUSE_PROTECTION.md) for rate limits, payload
+limits, trusted IP handling, and daily LLM budget configuration.

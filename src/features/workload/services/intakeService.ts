@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { generateJson, LLMClientError } from "@/lib/ai/llmClient";
-import { recordIntakeSpend } from "@/lib/rate-limit/limiter";
+import {
+  reconcileDailyLlmBudget,
+  releaseDailyLlmBudget,
+  reserveDailyLlmBudget,
+} from "@/lib/rate-limit/dailyLlmBudget";
+import { MAX_INTAKE_OUTPUT_TOKENS, MAX_WORKLOAD_LINE_COUNT } from "../constants";
 import { workloadLineSchema } from "../schemas/workloadSchema";
 import type { WorkloadLineItem } from "../types";
 import { normalizeWorkloadLines } from "../utils/normalizeWorkload";
@@ -47,12 +52,17 @@ Rules:
 }`;
 
 const rawIntakeResponseSchema = z.object({
-  lines: z.array(z.record(z.string(), z.unknown())).min(1),
+  lines: z
+    .array(z.record(z.string(), z.unknown()))
+    .min(1)
+    .max(MAX_WORKLOAD_LINE_COUNT),
 });
 
 const validatedIntakeResponseSchema = z.object({
-  lines: z.array(workloadLineSchema).min(1),
+  lines: z.array(workloadLineSchema).min(1).max(MAX_WORKLOAD_LINE_COUNT),
 });
+
+type RawIntakeResponse = z.infer<typeof rawIntakeResponseSchema>;
 
 export interface ExtractWorkloadResult {
   lines: WorkloadLineItem[];
@@ -62,17 +72,42 @@ export interface ExtractWorkloadResult {
 export async function extractWorkloadFromDescription(
   description: string
 ): Promise<ExtractWorkloadResult> {
-  const { data, model, usage } = await generateJson({
+  const prompt = description;
+  const reservation = await reserveDailyLlmBudget({
     systemInstruction: WORKLOAD_EXTRACTION_SYSTEM_PROMPT,
-    prompt: `Extract structured LLM workload lines from this description:\n\n${description}`,
-    temperature: 0.1,
-    maxOutputTokens: 2048,
-    schema: rawIntakeResponseSchema,
+    prompt,
+    maxOutputTokens: MAX_INTAKE_OUTPUT_TOKENS,
   });
 
-  recordIntakeSpend(usage);
+  let generated: {
+    data: RawIntakeResponse;
+    model: string;
+    usage?: {
+      promptTokens?: number;
+      candidatesTokens?: number;
+      totalTokens?: number;
+    };
+  };
+  try {
+    generated = await generateJson({
+      systemInstruction: WORKLOAD_EXTRACTION_SYSTEM_PROMPT,
+      prompt,
+      temperature: 0.1,
+      maxOutputTokens: MAX_INTAKE_OUTPUT_TOKENS,
+      schema: rawIntakeResponseSchema,
+    });
+  } catch (error) {
+    if (error instanceof LLMClientError && error.usage) {
+      await reconcileDailyLlmBudget(reservation, error.usage);
+    } else {
+      await releaseDailyLlmBudget(reservation);
+    }
+    throw error;
+  }
 
-  const normalized = normalizeWorkloadLines(data.lines);
+  await reconcileDailyLlmBudget(reservation, generated.usage);
+
+  const normalized = normalizeWorkloadLines(generated.data.lines);
   const validated = validatedIntakeResponseSchema.safeParse({
     lines: normalized,
   });
@@ -87,6 +122,6 @@ export async function extractWorkloadFromDescription(
 
   return {
     lines: validated.data.lines,
-    model,
+    model: generated.model,
   };
 }

@@ -1,4 +1,15 @@
 import { z } from "zod";
+import {
+  MAX_MONTHLY_REQUESTS,
+  MAX_TOKENS_PER_REQUEST,
+  MAX_WORKLOAD_CLARIFICATION_LENGTH,
+  MAX_WORKLOAD_CLARIFICATIONS,
+  MAX_WORKLOAD_DESCRIPTION_LENGTH,
+  MAX_WORKLOAD_ID_LENGTH,
+  MAX_WORKLOAD_LINE_COUNT,
+  MAX_WORKLOAD_MODEL_LENGTH,
+  MAX_WORKLOAD_NAME_LENGTH,
+} from "../constants";
 import type { WorkloadDraft, WorkloadLineField, WorkloadLineItem } from "../types";
 
 export const workloadLineFieldSchema = z.enum([
@@ -15,11 +26,16 @@ export const workloadLineFieldSchema = z.enum([
 
 export const extractionConfidenceSchema = z.enum(["high", "medium", "low"]);
 
-const nullableWholeNumber = (minValue: number, label: string) =>
+const nullableWholeNumber = (
+  minValue: number,
+  maxValue: number,
+  label: string
+) =>
   z
     .number()
     .int(`${label} must be a whole number.`)
     .min(minValue, `${label} must be at least ${minValue}.`)
+    .max(maxValue, `${label} must be ${maxValue.toLocaleString()} or fewer.`)
     .nullable();
 
 const nullablePercentage = (label: string) =>
@@ -36,13 +52,32 @@ const nullablePercentage = (label: string) =>
  */
 export const workloadLineSchema = z
   .object({
-    id: z.string().min(1),
-    name: z.string().trim().min(1, "Workload name is required."),
+    id: z.string().min(1).max(MAX_WORKLOAD_ID_LENGTH),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Workload name is required.")
+      .max(MAX_WORKLOAD_NAME_LENGTH),
     provider: z.enum(["openai", "anthropic", "google", "open_weight"]),
-    model: z.string().min(1, "Select a model."),
-    monthlyRequests: nullableWholeNumber(1, "Requests per month"),
-    avgInputTokens: nullableWholeNumber(1, "Average input tokens"),
-    avgOutputTokens: nullableWholeNumber(0, "Average output tokens"),
+    model: z
+      .string()
+      .min(1, "Select a model.")
+      .max(MAX_WORKLOAD_MODEL_LENGTH),
+    monthlyRequests: nullableWholeNumber(
+      1,
+      MAX_MONTHLY_REQUESTS,
+      "Requests per month"
+    ),
+    avgInputTokens: nullableWholeNumber(
+      1,
+      MAX_TOKENS_PER_REQUEST,
+      "Average input tokens"
+    ),
+    avgOutputTokens: nullableWholeNumber(
+      0,
+      MAX_TOKENS_PER_REQUEST,
+      "Average output tokens"
+    ),
     taskType: z.enum([
       "chat",
       "rag",
@@ -55,10 +90,19 @@ export const workloadLineSchema = z
     qualityRequirement: z.enum(["frontier", "balanced", "fast_economical"]),
     repeatedPrefixPct: nullablePercentage("Repeated input prefix"),
     batchEligiblePct: nullablePercentage("Batch-eligible requests"),
-    inferredFields: z.array(workloadLineFieldSchema).default([]),
-    missingFields: z.array(workloadLineFieldSchema).default([]),
+    inferredFields: z.array(workloadLineFieldSchema).max(9).default([]),
+    missingFields: z.array(workloadLineFieldSchema).max(9).default([]),
     confidence: extractionConfidenceSchema.default("high"),
-    clarifications: z.array(z.string().trim().min(1)).default([]),
+    clarifications: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(MAX_WORKLOAD_CLARIFICATION_LENGTH)
+      )
+      .max(MAX_WORKLOAD_CLARIFICATIONS)
+      .default([]),
   })
   .superRefine((line, ctx) => {
     const nullableNumericFields: Array<{
@@ -98,15 +142,18 @@ export const confirmedWorkloadLineSchema = workloadLineSchema.safeExtend({
   monthlyRequests: z
     .number({ error: "Monthly request volume is required." })
     .int("Must be a whole number.")
-    .min(1, "Must be at least 1."),
+    .min(1, "Must be at least 1.")
+    .max(MAX_MONTHLY_REQUESTS),
   avgInputTokens: z
     .number({ error: "Average input tokens are required." })
     .int("Must be a whole number.")
-    .min(1, "Must be at least 1."),
+    .min(1, "Must be at least 1.")
+    .max(MAX_TOKENS_PER_REQUEST),
   avgOutputTokens: z
     .number({ error: "Average output tokens are required." })
     .int("Must be a whole number.")
-    .min(0, "Cannot be negative."),
+    .min(0, "Cannot be negative.")
+    .max(MAX_TOKENS_PER_REQUEST),
   repeatedPrefixPct: z
     .number({ error: "Repeated input prefix percentage is required." })
     .min(0, "Must be 0–100%.")
@@ -118,10 +165,11 @@ export const confirmedWorkloadLineSchema = workloadLineSchema.safeExtend({
 });
 
 export const workloadDraftSchema = z.object({
-  description: z.string(),
+  description: z.string().max(MAX_WORKLOAD_DESCRIPTION_LENGTH),
   lines: z
     .array(confirmedWorkloadLineSchema)
-    .min(1, "Add at least one workload line before calculating."),
+    .min(1, "Add at least one workload line before calculating.")
+    .max(MAX_WORKLOAD_LINE_COUNT, `A maximum of ${MAX_WORKLOAD_LINE_COUNT} workload lines is allowed.`),
 });
 
 export type LineFieldErrors = Partial<Record<keyof WorkloadLineItem, string>>;
