@@ -1,6 +1,12 @@
-import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  createReportEmailIdempotencyKey,
+  ResendConfigurationError,
+  ResendDeliveryError,
+  sendReportEmail,
+} from "@/features/leads/services/send-report-email";
+import { costOptimizationReportSchema } from "@/features/reports/schemas/report-schema";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 const leadRequestSchema = z.object({
@@ -30,56 +36,10 @@ const leadRequestSchema = z.object({
   emailReportRequested: z.boolean().default(false),
 });
 
-function getEmailIdempotencyKey(email: string, reportPublicId: string): string {
-  const digest = createHash("sha256")
-    .update(`${email}\0${reportPublicId}`)
-    .digest("hex");
-  return `report-email-${digest}`;
-}
-
 function getReportUrl(request: Request, reportPublicId: string): string {
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL?.trim() || new URL(request.url).origin;
   return new URL(`/report/${reportPublicId}`, baseUrl).toString();
-}
-
-async function sendReportEmail({
-  email,
-  reportPublicId,
-  request,
-  idempotencyKey,
-}: {
-  email: string;
-  reportPublicId: string;
-  request: Request;
-  idempotencyKey: string;
-}): Promise<Response> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.EMAIL_FROM?.trim();
-
-  if (!apiKey || !from) {
-    throw new Error("Resend email delivery is not configured.");
-  }
-
-  const reportUrl = getReportUrl(request, reportPublicId);
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": idempotencyKey,
-    },
-    body: JSON.stringify({
-      from,
-      to: [email],
-      subject: "Your InferSave cost optimization report",
-      html: `<p>Your LLM cost optimization report is ready.</p><p><a href="${reportUrl}">View your report</a></p>`,
-      text: `Your LLM cost optimization report is ready.\n\nView your report: ${reportUrl}`,
-    }),
-    signal: AbortSignal.timeout(10_000),
-  });
-
-  return response;
 }
 
 export async function POST(request: Request) {
@@ -108,7 +68,7 @@ export async function POST(request: Request) {
     const supabase = getSupabaseServerClient();
     const { data: report, error: reportError } = await supabase
       .from("reports")
-      .select("id")
+      .select("id, report_data")
       .eq("public_id", parsed.data.reportPublicId)
       .maybeSingle();
 
@@ -127,7 +87,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const idempotencyKey = getEmailIdempotencyKey(
+    const parsedReport = costOptimizationReportSchema.safeParse(
+      report.report_data
+    );
+    if (!parsedReport.success) {
+      console.error(
+        "[/api/leads] Saved report failed validation:",
+        parsedReport.error.issues[0]?.message
+      );
+      return NextResponse.json(
+        { error: "The report is unavailable for email delivery." },
+        { status: 500 }
+      );
+    }
+
+    const idempotencyKey = createReportEmailIdempotencyKey(
       parsed.data.email,
       parsed.data.reportPublicId
     );
@@ -232,19 +206,16 @@ export async function POST(request: Request) {
 
     let reportEmailSent = Boolean(lead.email_sent_at);
     if (lead.email_report_requested && !reportEmailSent) {
-      let resendResponse: Response;
       try {
-        resendResponse = await sendReportEmail({
+        await sendReportEmail({
           email: parsed.data.email,
-          reportPublicId: parsed.data.reportPublicId,
-          request,
+          reportUrl: getReportUrl(request, parsed.data.reportPublicId),
+          monthlySavings: parsedReport.data.finalResult.monthlySavings,
           idempotencyKey,
         });
       } catch (error) {
-        if (
-          error instanceof Error &&
-          error.message === "Resend email delivery is not configured."
-        ) {
+        if (error instanceof ResendConfigurationError) {
+          console.error("[/api/leads] Report email not sent: Resend is not configured.");
           return NextResponse.json(
             {
               error:
@@ -255,22 +226,22 @@ export async function POST(request: Request) {
           );
         }
 
-        console.error("[/api/leads] Resend request failed:", error);
-        return NextResponse.json(
-          {
-            error:
-              "Your details were saved, but the report email could not be sent. Please retry.",
-            code: "EMAIL_DELIVERY_FAILED",
-          },
-          { status: 502 }
-        );
-      }
+        if (error instanceof ResendDeliveryError) {
+          console.error(
+            "[/api/leads] Resend rejected the email:",
+            error.statusCode
+          );
+          return NextResponse.json(
+            {
+              error:
+                "Your details were saved, but the report email could not be sent. Please retry.",
+              code: "EMAIL_DELIVERY_FAILED",
+            },
+            { status: 502 }
+          );
+        }
 
-      if (!resendResponse.ok) {
-        console.error(
-          "[/api/leads] Resend rejected the email:",
-          resendResponse.status
-        );
+        console.error("[/api/leads] Resend request failed:", error);
         return NextResponse.json(
           {
             error:
@@ -303,6 +274,9 @@ export async function POST(request: Request) {
       }
 
       reportEmailSent = true;
+      console.info("[/api/leads] Report email delivered successfully.");
+    } else if (reportEmailSent) {
+      console.info("[/api/leads] Duplicate report email skipped; already sent.");
     }
 
     return NextResponse.json(
