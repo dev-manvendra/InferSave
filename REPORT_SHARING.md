@@ -5,7 +5,7 @@ The image routes under `src/app/report/[publicId]` read the saved report and
 render its potential monthly savings, current monthly cost, and optimized
 monthly cost with Meterline branding.
 
-Set `NEXT_PUBLIC_APP_URL` to the canonical public application origin. The
+Set `APP_URL` to the canonical public application origin. The
 metadata includes the report's unique public URL; report contact fields are not
 included in either metadata or images.
 

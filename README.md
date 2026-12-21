@@ -135,7 +135,7 @@ UPSTASH_REDIS_REST_TOKEN=your_upstash_rest_token
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 SUPABASE_SECRET_KEY=your_supabase_secret_key
 
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+APP_URL=http://localhost:3000
 NEXT_PUBLIC_BOOKING_URL=
 
 RESEND_API_KEY=
@@ -156,7 +156,7 @@ EMAIL_FROM=
 | `UPSTASH_REDIS_REST_TOKEN` | AI intake and lead submission | Server-side Upstash token. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Report storage and leads | Supabase project URL. |
 | `SUPABASE_SECRET_KEY` | Report storage and leads | Server-side Supabase secret key. Keep private. |
-| `NEXT_PUBLIC_APP_URL` | Public report metadata | Canonical app origin, e.g. local `http://localhost:3000` or the deployed HTTPS origin. |
+| `APP_URL` | Public report metadata and report links | Canonical app origin, e.g. local `http://localhost:3000` or the deployed HTTPS origin. Server-side only. |
 | `NEXT_PUBLIC_BOOKING_URL` | Optional call offer | Public booking URL; offer is hidden when unset. |
 | `RESEND_API_KEY` | Optional report email | Resend API key. Keep server-side. |
 | `EMAIL_FROM` | Optional report email | Sender address/domain verified with Resend. |

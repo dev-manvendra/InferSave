@@ -18,7 +18,7 @@ Copy `.env.example` to `.env.local` for local development, then configure:
 - `RESEND_API_KEY`: Resend API key. Keep it server-side; do not use a
   `NEXT_PUBLIC_` prefix.
 - `EMAIL_FROM`: Sender address verified with Resend.
-- `NEXT_PUBLIC_APP_URL`: Public application origin used to construct report
+- `APP_URL`: Public application origin used to construct report
   links and absolute social metadata URLs.
 
 Create a Resend account, generate an API key, and verify the sender domain or

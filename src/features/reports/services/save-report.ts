@@ -71,7 +71,7 @@ function createStorageError(
 }
 
 function resolveBaseUrl(fallbackBaseUrl?: string): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  const configured = process.env.APP_URL?.trim().replace(/\/$/, "");
   const fallback = fallbackBaseUrl?.trim().replace(/\/$/, "");
   const baseUrl = configured || fallback;
 
@@ -95,7 +95,7 @@ function resolveBaseUrl(fallbackBaseUrl?: string): string {
   } catch {
     throw new SaveReportError(
       "APP_URL_INVALID",
-      "Set NEXT_PUBLIC_APP_URL to a valid HTTP(S) application origin."
+      "Set APP_URL to a valid HTTP(S) application origin."
     );
   }
 }

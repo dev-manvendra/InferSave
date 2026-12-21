@@ -46,9 +46,9 @@ export async function generateMetadata({
     `savings, from ${currentMonthlyCost} current monthly cost to ` +
     `${optimizedMonthlyCost} optimized monthly cost. View workload analysis ` +
     `and model recommendations.`;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const appUrl = process.env.APP_URL?.trim();
   if (!appUrl) {
-    throw new Error("NEXT_PUBLIC_APP_URL is required for report metadata.");
+    throw new Error("APP_URL is required for report metadata.");
   }
 
   return {

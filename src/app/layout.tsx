@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: process.env.NEXT_PUBLIC_APP_URL?.trim()
-    ? new URL(process.env.NEXT_PUBLIC_APP_URL.trim())
+  metadataBase: process.env.APP_URL?.trim()
+    ? new URL(process.env.APP_URL.trim())
     : undefined,
   title: "InferSafe — Free LLM Cost Optimization Platform",
   description:

@@ -56,7 +56,7 @@ const leadRequestSchema = z.object({
 
 function getReportUrl(request: Request, reportPublicId: string): string {
   const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || new URL(request.url).origin;
+    process.env.APP_URL?.trim() || new URL(request.url).origin;
   return new URL(`/report/${reportPublicId}`, baseUrl).toString();
 }
 
