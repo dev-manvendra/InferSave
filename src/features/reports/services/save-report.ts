@@ -18,14 +18,86 @@ export interface SaveReportOptions {
   fallbackBaseUrl?: string;
 }
 
+export type SaveReportErrorCode =
+  | "REPORT_SCHEMA_UNAVAILABLE"
+  | "REPORT_LOOKUP_FAILED"
+  | "REPORT_WRITE_FAILED"
+  | "REPORT_CONFLICT"
+  | "APP_URL_INVALID";
+
+export class SaveReportError extends Error {
+  constructor(
+    readonly code: SaveReportErrorCode,
+    message: string,
+    readonly databaseCode?: string
+  ) {
+    super(message);
+    this.name = "SaveReportError";
+  }
+}
+
+interface DatabaseError {
+  code?: string;
+  message: string;
+}
+
+function isMissingReportSchema(error: DatabaseError): boolean {
+  return ["42P01", "42703", "PGRST204", "PGRST205"].includes(
+    error.code ?? ""
+  );
+}
+
+function createStorageError(
+  error: DatabaseError,
+  operation: "lookup" | "write"
+): SaveReportError {
+  const code = error.code;
+  console.error(`[reports] ${operation} failed:`, code, error.message);
+
+  if (isMissingReportSchema(error)) {
+    return new SaveReportError(
+      "REPORT_SCHEMA_UNAVAILABLE",
+      "Report storage is not initialized. Apply the Supabase migrations."
+    );
+  }
+
+  return new SaveReportError(
+    operation === "lookup" ? "REPORT_LOOKUP_FAILED" : "REPORT_WRITE_FAILED",
+    operation === "lookup"
+      ? "Unable to check for an existing report."
+      : "Unable to save the report.",
+    code
+  );
+}
+
 function resolveBaseUrl(fallbackBaseUrl?: string): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
-  if (configured) return configured;
-
   const fallback = fallbackBaseUrl?.trim().replace(/\/$/, "");
-  if (fallback) return fallback;
+  const baseUrl = configured || fallback;
 
-  throw new Error("Application URL is not configured.");
+  if (!baseUrl) {
+    throw new SaveReportError(
+      "APP_URL_INVALID",
+      "Application URL is not configured."
+    );
+  }
+
+  try {
+    const parsedUrl = new URL(baseUrl);
+    if (
+      !["http:", "https:"].includes(parsedUrl.protocol) ||
+      parsedUrl.username ||
+      parsedUrl.password
+    ) {
+      throw new Error("Unsupported application URL.");
+    }
+    return parsedUrl.origin;
+  } catch {
+    throw new SaveReportError(
+      "APP_URL_INVALID",
+      "Set NEXT_PUBLIC_APP_URL to a valid HTTP(S) application origin."
+    );
+  }
 }
 
 export async function saveReport(
@@ -49,8 +121,7 @@ export async function saveReport(
     .maybeSingle();
 
   if (lookupError) {
-    console.error("Report lookup failed:", lookupError.message);
-    throw new Error("Unable to verify existing report.");
+    throw createStorageError(lookupError, "lookup");
   }
 
   if (existing) {
@@ -84,7 +155,11 @@ export async function saveReport(
         .eq("submission_id", submissionId)
         .maybeSingle();
 
-      if (!raceError && raceExisting) {
+      if (raceError) {
+        throw createStorageError(raceError, "lookup");
+      }
+
+      if (raceExisting) {
         return {
           id: raceExisting.id,
           publicId: raceExisting.public_id,
@@ -92,10 +167,14 @@ export async function saveReport(
           alreadyExisted: true,
         };
       }
+
+      throw new SaveReportError(
+        "REPORT_CONFLICT",
+        "Report save conflicted with an existing record. Please retry."
+      );
     }
 
-    console.error("Report persistence failed:", error.message);
-    throw new Error("Unable to save report.");
+    throw createStorageError(error, "write");
   }
 
   if (!data) {

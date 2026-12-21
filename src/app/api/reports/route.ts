@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 import { costOptimizationReportSchema } from "@/features/reports/schemas/report-schema";
-import { saveReport } from "@/features/reports/services/save-report";
+import {
+  SaveReportError,
+  saveReport,
+} from "@/features/reports/services/save-report";
 import {
   InvalidJsonBodyError,
   readJsonBody,
@@ -86,6 +89,18 @@ export async function POST(request: Request) {
           code: "VALIDATION_ERROR",
         },
         { status: 400 }
+      );
+    }
+
+    if (error instanceof SaveReportError) {
+      const status =
+        error.code === "REPORT_SCHEMA_UNAVAILABLE" ? 503 : 500;
+      return NextResponse.json(
+        {
+          error: error.message,
+          code: error.code,
+        },
+        { status }
       );
     }
 

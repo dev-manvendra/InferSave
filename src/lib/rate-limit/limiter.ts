@@ -30,12 +30,14 @@ const limiters = new Map<RateLimitScope, Ratelimit>();
 export class RateLimitServiceUnavailableError extends Error {
   readonly code:
     | "RATE_LIMITING_NOT_CONFIGURED"
+    | "RATE_LIMITING_AUTH_FAILED"
     | "RATE_LIMITING_UNAVAILABLE"
     | "TRUSTED_IP_UNAVAILABLE";
 
   constructor(
     code:
       | "RATE_LIMITING_NOT_CONFIGURED"
+      | "RATE_LIMITING_AUTH_FAILED"
       | "RATE_LIMITING_UNAVAILABLE"
       | "TRUSTED_IP_UNAVAILABLE",
     message: string
@@ -112,6 +114,24 @@ export async function checkIpRateLimit(
         "Configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN."
       );
     }
+
+    if (
+      error instanceof Error &&
+      /\b(?:WRONGPASS|NOAUTH|unauthorized)\b|status(?:\s+code)?\s*401/i.test(
+        error.message
+      )
+    ) {
+      console.error("[rate-limit] Upstash rejected the REST credentials.");
+      throw new RateLimitServiceUnavailableError(
+        "RATE_LIMITING_AUTH_FAILED",
+        "Verify that the Upstash REST URL and token belong to the same database."
+      );
+    }
+
+    console.error(
+      "[rate-limit] Upstash request failed:",
+      error instanceof Error ? error.name : "Unknown error"
+    );
     throw new RateLimitServiceUnavailableError(
       "RATE_LIMITING_UNAVAILABLE",
       "Upstash rate limiting could not be reached."

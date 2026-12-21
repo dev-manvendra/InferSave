@@ -45,13 +45,23 @@ export function LeadCaptureForm({ reportPublicId }: { reportPublicId: string }) 
         }),
       });
       const result = (await response.json().catch(() => null)) as
-        | { error?: string; reportEmailSent?: boolean }
+        | {
+            error?: string;
+            reportEmailSent?: boolean;
+            code?: string;
+            databaseCode?: string;
+          }
         | null;
 
       if (!response.ok) {
-        throw new Error(
+        const message =
           result?.error ??
-            `Unable to submit your details (HTTP ${response.status}). Please try again later.`
+          `Unable to submit your details (HTTP ${response.status}). Please try again later.`;
+        const diagnosticCode = result?.code
+          ? ` Reference: ${result.code}${result.databaseCode ? ` (${result.databaseCode})` : ""}.`
+          : "";
+        throw new Error(
+          `${message}${diagnosticCode}`
         );
       }
 

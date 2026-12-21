@@ -132,7 +132,7 @@ export const reportStrategySummarySchema = z.object({
 });
 
 export const reportOptimizationSectionSchema = z.object({
-  documentedOrder: z.array(z.string().min(1).max(120)).min(1).max(10),
+  documentedOrder: z.array(z.string().min(1).max(200)).min(1).max(10),
   recommendedModels: z
     .array(reportModelRecommendationSummarySchema)
     .min(1)
@@ -190,7 +190,7 @@ export const reportPricingReferenceSchema = z.object({
 });
 
 export const reportAssumptionsSectionSchema = z.object({
-  optimizationOrder: z.array(z.string().min(1).max(120)).min(1).max(10),
+  optimizationOrder: z.array(z.string().min(1).max(200)).min(1).max(10),
   routingAssumptions: z.array(z.string().min(1).max(500)).max(50),
   committedCapacityCaveat: z.string().min(1).max(1_000),
   notes: z.array(z.string().min(1).max(500)).max(50),

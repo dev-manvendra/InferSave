@@ -11,10 +11,39 @@ export class ResendConfigurationError extends Error {
 }
 
 export class ResendDeliveryError extends Error {
-  constructor(readonly statusCode?: number) {
+  constructor(
+    readonly statusCode: number,
+    readonly code:
+      | "RESEND_AUTH_FAILED"
+      | "EMAIL_SENDER_NOT_VERIFIED"
+      | "RESEND_REQUEST_REJECTED"
+  ) {
     super("Resend could not deliver the report email.");
     this.name = "ResendDeliveryError";
   }
+}
+
+function classifyResendFailure(
+  statusCode: number,
+  providerMessage: string
+): ResendDeliveryError["code"] {
+  if (
+    statusCode === 401 ||
+    /\b(?:invalid api key|unauthorized|authentication failed)\b/i.test(
+      providerMessage
+    )
+  ) {
+    return "RESEND_AUTH_FAILED";
+  }
+
+  if (
+    /\bdomain\b/i.test(providerMessage) &&
+    /\b(?:not verified|verify|verified)\b/i.test(providerMessage)
+  ) {
+    return "EMAIL_SENDER_NOT_VERIFIED";
+  }
+
+  return "RESEND_REQUEST_REJECTED";
 }
 
 export function createReportEmailIdempotencyKey(
@@ -64,6 +93,17 @@ export async function sendReportEmail({
   });
 
   if (!response.ok) {
-    throw new ResendDeliveryError(response.status);
+    const body: unknown = await response.json().catch(() => null);
+    const providerMessage =
+      typeof body === "object" &&
+      body !== null &&
+      "message" in body &&
+      typeof body.message === "string"
+        ? body.message
+        : "";
+    throw new ResendDeliveryError(
+      response.status,
+      classifyResendFailure(response.status, providerMessage)
+    );
   }
 }

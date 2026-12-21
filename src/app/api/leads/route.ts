@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -19,6 +20,12 @@ import {
 } from "@/lib/security/request-body";
 
 const MAX_LEAD_BODY_BYTES = 4 * 1_024;
+const DATABASE_SCHEMA_ERROR_CODES = new Set([
+  "42P01",
+  "42703",
+  "PGRST204",
+  "PGRST205",
+]);
 
 const leadRequestSchema = z.object({
   email: z
@@ -53,6 +60,98 @@ function getReportUrl(request: Request, reportPublicId: string): string {
   return new URL(`/report/${reportPublicId}`, baseUrl).toString();
 }
 
+function getRateLimitFailure(error: unknown): { error: string; code: string } {
+  if (!(error instanceof RateLimitServiceUnavailableError)) {
+    return {
+      error: "Lead submission is temporarily unavailable. Please try again later.",
+      code: "RATE_LIMITING_UNAVAILABLE",
+    };
+  }
+
+  const messages = {
+    RATE_LIMITING_NOT_CONFIGURED:
+      "Lead submission is disabled until Upstash Redis is configured. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, then restart the server.",
+    RATE_LIMITING_AUTH_FAILED:
+      "Upstash rejected the Redis credentials. Verify the REST URL and token belong to the same database.",
+    RATE_LIMITING_UNAVAILABLE:
+      "Lead submission is temporarily unavailable because the rate-limit service could not be reached. Please try again later.",
+    TRUSTED_IP_UNAVAILABLE:
+      "Lead submission is unavailable because the hosting platform's trusted client IP is not configured.",
+  } satisfies Record<RateLimitServiceUnavailableError["code"], string>;
+
+  return { error: messages[error.code], code: error.code };
+}
+
+function isDatabaseSchemaError(error: { code?: string }): boolean {
+  return DATABASE_SCHEMA_ERROR_CODES.has(error.code ?? "");
+}
+
+function leadSchemaUnavailableResponse() {
+  return NextResponse.json(
+    {
+      error:
+        "Lead storage is not initialized. Apply all SQL migrations in supabase/migrations/ to your Supabase project, then retry.",
+      code: "LEAD_SCHEMA_NOT_READY",
+    },
+    { status: 503 }
+  );
+}
+
+type LeadDatabaseOperation =
+  | "REPORT_LOOKUP"
+  | "LEAD_LOOKUP"
+  | "LEAD_INSERT"
+  | "LEAD_DUPLICATE_LOOKUP"
+  | "LEAD_UPDATE"
+  | "EMAIL_STATUS_UPDATE";
+
+function leadDatabaseFailureResponse(
+  operation: LeadDatabaseOperation,
+  error: { code?: string },
+  message = "Unable to save your details. Please try again."
+) {
+  console.error("[/api/leads] Database operation failed:", {
+    operation,
+    code: error.code ?? "UNKNOWN",
+  });
+
+  if (isDatabaseSchemaError(error)) {
+    return leadSchemaUnavailableResponse();
+  }
+
+  if (error.code === "42501") {
+    return NextResponse.json(
+      {
+        error:
+          "Lead storage permissions are not configured for server writes. Verify the Supabase migrations and server key.",
+        code: "LEAD_STORAGE_PERMISSION_DENIED",
+      },
+      { status: 503 }
+    );
+  }
+
+  if (error.code === "23505") {
+    return NextResponse.json(
+      {
+        error:
+          "An existing lead record conflicts with this submission. Try again with the same report and email, or use another email address.",
+        code: "LEAD_DUPLICATE_CONFLICT",
+        databaseCode: error.code,
+      },
+      { status: 409 }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      error: message,
+      code: `LEAD_${operation}_FAILED`,
+      databaseCode: error.code ?? "UNKNOWN",
+    },
+    { status: 500 }
+  );
+}
+
 export async function POST(request: Request) {
   let allowance;
   try {
@@ -61,26 +160,17 @@ export async function POST(request: Request) {
     if (error instanceof RateLimitServiceUnavailableError) {
       if (error.code === "RATE_LIMITING_NOT_CONFIGURED") {
         console.error("[/api/leads] Upstash rate limiting is not configured.");
+      } else if (error.code === "RATE_LIMITING_AUTH_FAILED") {
+        console.error("[/api/leads] Upstash rejected the REST credentials.");
+      } else if (error.code === "TRUSTED_IP_UNAVAILABLE") {
+        console.error("[/api/leads] Trusted client IP is unavailable.");
       } else {
         console.error("[/api/leads] IP rate limiting unavailable:", error);
       }
     } else {
       console.error("[/api/leads] Unexpected rate limiting failure:", error);
     }
-    return NextResponse.json(
-      {
-        error:
-          error instanceof RateLimitServiceUnavailableError &&
-          error.code === "RATE_LIMITING_NOT_CONFIGURED"
-            ? "Lead submission is disabled until Upstash Redis is configured. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, then restart the server."
-            : "Lead submission is temporarily unavailable. Please try again later.",
-        code:
-          error instanceof RateLimitServiceUnavailableError
-            ? error.code
-            : "RATE_LIMITING_UNAVAILABLE",
-      },
-      { status: 503 }
-    );
+    return NextResponse.json(getRateLimitFailure(error), { status: 503 });
   }
 
   if (!allowance.allowed) {
@@ -141,10 +231,10 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (reportError) {
-      console.error("[/api/leads] Failed to verify report:", reportError.message);
-      return NextResponse.json(
-        { error: "Unable to verify the report. Please try again." },
-        { status: 500 }
+      return leadDatabaseFailureResponse(
+        "REPORT_LOOKUP",
+        reportError,
+        "Unable to verify the report. Please try again."
       );
     }
 
@@ -184,11 +274,7 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (lookupError) {
-      console.error("[/api/leads] Failed to look up lead:", lookupError.message);
-      return NextResponse.json(
-        { error: "Unable to save your details. Please try again." },
-        { status: 500 }
-      );
+      return leadDatabaseFailureResponse("LEAD_LOOKUP", lookupError);
     }
 
     let lead = existingLead;
@@ -198,6 +284,8 @@ export async function POST(request: Request) {
       const { data: insertedLead, error: insertError } = await supabase
         .from("leads")
         .insert({
+          report_id: report.id,
+          submission_key: randomUUID(),
           email: parsed.data.email,
           company_name: parsed.data.company,
           role: parsed.data.role,
@@ -222,24 +310,25 @@ export async function POST(request: Request) {
             .maybeSingle();
 
         if (duplicateLookupError || !duplicateLead) {
-          console.error(
-            "[/api/leads] Failed to load duplicate lead:",
-            duplicateLookupError?.message ?? insertError.message
-          );
-          return NextResponse.json(
-            { error: "Unable to save your details. Please try again." },
-            { status: 500 }
-          );
+          if (duplicateLookupError) {
+            return leadDatabaseFailureResponse(
+              "LEAD_DUPLICATE_LOOKUP",
+              duplicateLookupError
+            );
+          }
+          return leadDatabaseFailureResponse("LEAD_INSERT", insertError);
         }
 
         lead = duplicateLead;
       } else if (insertError || !insertedLead) {
-        console.error(
-          "[/api/leads] Failed to save lead:",
-          insertError?.message
-        );
+        if (insertError) {
+          return leadDatabaseFailureResponse("LEAD_INSERT", insertError);
+        }
         return NextResponse.json(
-          { error: "Unable to save your details. Please try again." },
+          {
+            error: "The lead could not be saved. Please try again.",
+            code: "LEAD_INSERT_FAILED",
+          },
           { status: 500 }
         );
       } else {
@@ -259,12 +348,18 @@ export async function POST(request: Request) {
         .single();
 
       if (updateError || !updatedLead) {
-        console.error(
-          "[/api/leads] Failed to save email preference:",
-          updateError?.message
-        );
+        if (updateError) {
+          return leadDatabaseFailureResponse(
+            "LEAD_UPDATE",
+            updateError,
+            "Your details were saved, but your email request could not be recorded."
+          );
+        }
         return NextResponse.json(
-          { error: "Your details were saved, but your email request could not be recorded." },
+          {
+            error: "Your details were saved, but your email request could not be recorded.",
+            code: "LEAD_UPDATE_FAILED",
+          },
           { status: 500 }
         );
       }
@@ -297,14 +392,32 @@ export async function POST(request: Request) {
         if (error instanceof ResendDeliveryError) {
           console.error(
             "[/api/leads] Resend rejected the email:",
-            error.statusCode
+            { statusCode: error.statusCode, code: error.code }
           );
-          return NextResponse.json(
-            {
+
+          const errorByCode = {
+            RESEND_AUTH_FAILED: {
               error:
-                "Your details were saved, but the report email could not be sent. Please retry.",
-              code: "EMAIL_DELIVERY_FAILED",
+                "Your details were saved, but Resend rejected the API key. Verify RESEND_API_KEY, then retry.",
+              code: "RESEND_AUTH_FAILED",
             },
+            EMAIL_SENDER_NOT_VERIFIED: {
+              error:
+                "Your details were saved, but the sender domain is not verified in Resend. Verify the domain used by EMAIL_FROM, then retry.",
+              code: "EMAIL_SENDER_NOT_VERIFIED",
+            },
+            RESEND_REQUEST_REJECTED: {
+              error:
+                "Your details were saved, but Resend rejected the email request. Check the email configuration and retry.",
+              code: "RESEND_REQUEST_REJECTED",
+            },
+          } satisfies Record<
+            ResendDeliveryError["code"],
+            { error: string; code: string }
+          >;
+
+          return NextResponse.json(
+            errorByCode[error.code],
             { status: 502 }
           );
         }
@@ -327,17 +440,10 @@ export async function POST(request: Request) {
         .is("email_sent_at", null);
 
       if (sentStatusError) {
-        console.error(
-          "[/api/leads] Failed to mark report email as sent:",
-          sentStatusError.message
-        );
-        return NextResponse.json(
-          {
-            error:
-              "Your details were saved, but email delivery could not be confirmed. Please retry.",
-            code: "EMAIL_STATUS_UPDATE_FAILED",
-          },
-          { status: 502 }
+        return leadDatabaseFailureResponse(
+          "EMAIL_STATUS_UPDATE",
+          sentStatusError,
+          "Your details were saved, but email delivery could not be confirmed. Please retry."
         );
       }
 

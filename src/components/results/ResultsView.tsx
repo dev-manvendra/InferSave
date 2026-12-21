@@ -74,6 +74,10 @@ function getSubmittedSnapshot(): SubmittedWorkloadRecord | null {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 export function ResultsView() {
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -233,27 +237,40 @@ export function ResultsView() {
         }),
       });
 
-      const data = await response.json();
+      const payload: unknown = await response.json().catch(() => null);
+      const data = isRecord(payload) ? payload : null;
 
       if (!response.ok) {
-        throw new Error(
-          data.error || "Unable to save your report."
-        );
+        const message =
+          typeof data?.error === "string"
+            ? data.error
+            : `Unable to save your report (HTTP ${response.status}).`;
+        throw new Error(message);
       }
 
-      if (!data.publicUrl) {
+      if (typeof data?.publicUrl !== "string") {
         throw new Error(
           "The server did not return a public report URL."
         );
       }
 
-      if (!data.publicId) {
+      if (typeof data.publicId !== "string") {
         throw new Error(
           "The server did not return a public report ID."
         );
       }
 
-      setShareUrl(data.publicUrl);
+      let publicUrl: URL;
+      try {
+        publicUrl = new URL(data.publicUrl);
+      } catch {
+        throw new Error("The server returned an invalid public report URL.");
+      }
+      if (!["http:", "https:"].includes(publicUrl.protocol)) {
+        throw new Error("The server returned an invalid public report URL.");
+      }
+
+      setShareUrl(publicUrl.toString());
       setSharePublicId(data.publicId);
     } catch (error) {
       setSaveError(
