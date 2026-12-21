@@ -1,5 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import {
   formatCompactNumber,
@@ -7,6 +9,7 @@ import {
   formatUsd,
 } from "@/features/cost-engine/currency";
 import { LeadCaptureForm } from "@/components/reports/LeadCaptureForm";
+import { ReportShareActions } from "@/components/reports/ReportShareActions";
 import type {
   CostOptimizationReport,
   ReportIndividualSaving,
@@ -556,6 +559,29 @@ export function PublicReportView({
       </details>
 
       <LeadCaptureForm reportPublicId={publicId} />
+
+      <Card padding="lg" className="space-y-3">
+        <h2 className="text-lg font-bold text-neutral-950">
+          Share this report
+        </h2>
+        <ReportShareActions
+          url={`/report/${publicId}`}
+          title="LLM cost optimization report"
+          text="See this LLM workload analysis and potential savings."
+        />
+      </Card>
+
+      <Card
+        padding="lg"
+        className="flex flex-col items-start justify-between gap-4 border-emerald-200 bg-emerald-50/50 sm:flex-row sm:items-center"
+      >
+        <h2 className="max-w-2xl text-lg font-bold tracking-tight text-neutral-950">
+          Want to discover how much you could save on your own LLM workloads?
+        </h2>
+        <Link href="/analyze" className="shrink-0">
+          <Button size="lg">Analyze your LLM costs</Button>
+        </Link>
+      </Card>
     </div>
   );
 }

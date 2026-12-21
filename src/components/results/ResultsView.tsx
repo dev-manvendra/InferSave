@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ReportShareActions } from "@/components/reports/ReportShareActions";
 
 import { calculateWorkloadCosts } from "@/features/cost-engine/costService";
 import type { PricedWorkloadLineResult } from "@/features/cost-engine/types";
@@ -378,17 +379,6 @@ export function ResultsView() {
               aria-label="Public report URL"
             />
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(shareUrl);
-              }}
-            >
-              Copy link
-            </Button>
-
             <a
               href={shareUrl}
               target="_blank"
@@ -402,6 +392,14 @@ export function ResultsView() {
                 View report
               </Button>
             </a>
+          </div>
+
+          <div className="mt-4 border-t border-neutral-200 pt-4">
+            <ReportShareActions
+              url={shareUrl}
+              title="LLM cost optimization report"
+              text="See this LLM workload analysis and potential savings."
+            />
           </div>
         </div>
       )}
