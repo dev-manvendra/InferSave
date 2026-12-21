@@ -1,9 +1,14 @@
 # Lead capture and report email
 
-Apply the SQL migration in `supabase/migrations` before deploying the lead
-submission endpoint. The endpoint stores one lead per normalized email and
-public report ID. A database-unique idempotency key prevents concurrent retries
-from creating duplicate records.
+Apply every SQL migration in `supabase/migrations/` to your Supabase project in
+timestamp order before deploying the lead submission endpoint. If you are not
+using the Supabase CLI, run each migration file in the Supabase Dashboard SQL
+Editor. The lead migration adds the required report association and email
+status fields to an existing `leads` table; the later migration creates report
+storage, adds the `report_id` foreign key and `submission_key` fields, and
+enables server-only access. The endpoint stores one lead per normalized email
+and public report ID. A database-unique idempotency key prevents concurrent
+retries from creating duplicate records.
 
 Copy `.env.example` to `.env.local` for local development, then configure:
 
@@ -19,6 +24,11 @@ Copy `.env.example` to `.env.local` for local development, then configure:
 Create a Resend account, generate an API key, and verify the sender domain or
 address used in `EMAIL_FROM`. Configure the same variables in your deployment's
 server environment; do not commit real credentials.
+
+If the form returns `EMAIL_SENDER_NOT_VERIFIED`, set `EMAIL_FROM` to an address
+on a domain that is verified in the same Resend account as `RESEND_API_KEY`.
+`RESEND_AUTH_FAILED` means the API key was rejected. The endpoint reports these
+failure categories without exposing provider response details or credentials.
 
 Report emails use the Meterline HTML template with a plain-text fallback. The
 monthly savings amount is read from the validated saved report, and the button

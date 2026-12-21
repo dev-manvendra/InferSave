@@ -127,12 +127,10 @@ by this app; do not add them unless a future feature needs them.
 10 intake requests per IP per minute and 5 lead submissions per IP per hour.
 Configure all `NEXT_PUBLIC_` values in the environment used for the build.
 
-Never commit `.env.local` or expose server-side keys. Apply the SQL migration
-in `supabase/migrations/` to the Supabase project before using lead capture.
-The checked-in migration creates the lead-capture schema; the app also expects
-a `reports` table with `id`, `public_id`, `submission_id`, and `report_data`
-columns. This repository does not currently include a base migration for that
-table, so provision it separately for a new Supabase project.
+Never commit `.env.local` or expose server-side keys. Apply all SQL migrations
+in `supabase/migrations/` to the Supabase project before deploying. They create
+the report and lead tables, enforce report-save idempotency, and restrict direct
+client access to those tables; server routes use the Supabase secret key.
 The AI and lead APIs fail closed when Upstash is missing or unavailable.
 
 See [Abuse Protection](docs/ABUSE_PROTECTION.md),

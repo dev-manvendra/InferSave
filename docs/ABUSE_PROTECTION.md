@@ -67,7 +67,9 @@ If the budget store is unavailable, the AI call is not made.
 ## Setup and verification
 
 1. Create an Upstash Redis database and copy its REST URL and token into the
-   environment. Keep the token server-side.
+   environment. Make sure both values come from the same database, use the
+   REST credentials (not a Redis connection password), and keep the token
+   server-side.
 2. Set the daily cap and token prices; make sure the prices correspond to the
    configured LLM provider and model.
 3. Restart the local server or redeploy after changing environment variables.
@@ -85,3 +87,19 @@ If the budget store is unavailable, the AI call is not made.
 
 Do not run spend-cap tests against production or share `.env` files, API keys,
 or Redis tokens.
+
+## Rate-limit 503 troubleshooting
+
+- `RATE_LIMITING_AUTH_FAILED`: Upstash rejected the token. Copy the REST URL and
+  REST token again from the same Upstash database, update the deployment
+  environment, and redeploy.
+- `RATE_LIMITING_NOT_CONFIGURED`: one or both REST credentials are missing or
+  malformed.
+- `TRUSTED_IP_UNAVAILABLE`: the production host did not provide a trusted client
+  IP. Vercel is supported directly; other hosts need their own trusted-proxy IP
+  adapter before production rate limiting can run.
+- `RATE_LIMITING_UNAVAILABLE`: Upstash could not be reached. Check the database
+  status and the deployment's network access.
+
+The endpoint returns these codes without exposing credentials. Server logs
+record the failure category, not the Upstash token.
