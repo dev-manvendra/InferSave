@@ -9,18 +9,65 @@ import {
 import { PublicReportView } from "@/components/reports/PublicReportView";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { getReportByPublicId } from "@/features/reports/services/get-report";
-
-export const metadata = {
-  title: "Shared LLM Cost Report | InferSafe",
-};
+import type { Metadata } from "next";
+import { formatUsd } from "@/features/cost-engine/currency";
+import {
+  getReportByPublicId,
+  PUBLIC_REPORT_ID_PATTERN,
+} from "@/features/reports/services/get-report";
 
 interface ReportPageProps {
   params: Promise<{ publicId: string }>;
 }
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export async function generateMetadata({
+  params,
+}: ReportPageProps): Promise<Metadata> {
+  const { publicId } = await params;
+  if (!PUBLIC_REPORT_ID_PATTERN.test(publicId)) {
+    notFound();
+  }
+
+  const saved = await getReportByPublicId(publicId);
+  if (!saved) {
+    notFound();
+  }
+
+  const monthlySavings = formatUsd(saved.report.finalResult.monthlySavings);
+  const currentMonthlyCost = formatUsd(
+    saved.report.baseline.currentMonthlyCost
+  );
+  const optimizedMonthlyCost = formatUsd(
+    saved.report.finalResult.optimizedMonthlyCost
+  );
+  const title = `${monthlySavings} potential monthly savings | Meterline`;
+  const description =
+    `Your LLM cost optimization report: ${monthlySavings} potential monthly ` +
+    `savings, from ${currentMonthlyCost} current monthly cost to ` +
+    `${optimizedMonthlyCost} optimized monthly cost. View workload analysis ` +
+    `and model recommendations.`;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (!appUrl) {
+    throw new Error("NEXT_PUBLIC_APP_URL is required for report metadata.");
+  }
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      url: new URL(`/report/${publicId}`, appUrl).toString(),
+      siteName: "Meterline",
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+  };
+}
 
 export default function ReportPage({ params }: ReportPageProps) {
   return (
@@ -58,7 +105,7 @@ export default function ReportPage({ params }: ReportPageProps) {
 async function SavedReport({ params }: ReportPageProps) {
   const { publicId } = await params;
 
-  if (!UUID_PATTERN.test(publicId)) {
+  if (!PUBLIC_REPORT_ID_PATTERN.test(publicId)) {
     notFound();
   }
 

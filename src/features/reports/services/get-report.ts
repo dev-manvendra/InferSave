@@ -5,6 +5,9 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { costOptimizationReportSchema } from "../schemas/report-schema";
 import type { CostOptimizationReport } from "../types/report";
 
+export const PUBLIC_REPORT_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export interface SavedReport {
   id: string;
   publicId: string;

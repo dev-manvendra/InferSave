@@ -11,7 +11,7 @@ Copy `.env.example` to `.env.local` for local development, then configure:
   `NEXT_PUBLIC_` prefix.
 - `EMAIL_FROM`: Sender address verified with Resend.
 - `NEXT_PUBLIC_APP_URL`: Public application origin used to construct report
-  links.
+  links and absolute social metadata URLs.
 
 Create a Resend account, generate an API key, and verify the sender domain or
 address used in `EMAIL_FROM`. Configure the same variables in your deployment's
