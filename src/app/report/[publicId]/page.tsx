@@ -74,7 +74,7 @@ async function SavedReport({ params }: ReportPageProps) {
     notFound();
   }
 
-  return <PublicReportView report={saved.report} />;
+  return <PublicReportView report={saved.report} publicId={saved.publicId} />;
 }
 
 function ReportLoading() {

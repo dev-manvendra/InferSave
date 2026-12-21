@@ -6,6 +6,7 @@ import {
   formatCostPerRequest,
   formatUsd,
 } from "@/features/cost-engine/currency";
+import { LeadCaptureForm } from "@/components/reports/LeadCaptureForm";
 import type {
   CostOptimizationReport,
   ReportIndividualSaving,
@@ -57,8 +58,10 @@ function SectionHeading({
 
 export function PublicReportView({
   report,
+  publicId,
 }: {
   report: CostOptimizationReport;
+  publicId: string;
 }) {
   const usageByLine = new Map(
     report.usage.byLine.map((entry) => [entry.lineId, entry])
@@ -551,6 +554,8 @@ export function PublicReportView({
           </table>
         </div>
       </details>
+
+      <LeadCaptureForm reportPublicId={publicId} />
     </div>
   );
 }
